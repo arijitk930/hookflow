@@ -138,6 +138,9 @@ model Delivery {
   maxAttempts   Int            @default(5)
   /// Wall-clock time after which the next attempt may be scheduled.
   nextAttemptAt DateTime?
+  /// Set while PROCESSING. Recovery treats an old claim as a crashed worker, and a
+  /// result is saved only if the claim still matches.
+  claimedAt     DateTime?
   lastStatusCode Int?
   lastError     String?
   succeededAt   DateTime?

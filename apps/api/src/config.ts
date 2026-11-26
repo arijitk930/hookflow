@@ -2,6 +2,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import dotenv from "dotenv";
 import { z } from "zod";
+import { createLogger } from "@hookflow/logger";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: path.resolve(__dirname, "../../../.env") });
@@ -12,6 +13,7 @@ const envSchema = z.object({
     .enum(["development", "production", "test"])
     .default("development"),
   PORT: z.coerce.number().default(4000),
+  LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "silent"]).default("info"),
   DATABASE_URL: z.string().min(1, "DATABASE_URL is required"),
   // Neon object storage (S3-compatible); values come from `neon deploy` / `neon env pull`
   AWS_ACCESS_KEY_ID: z.string().min(1, "AWS_ACCESS_KEY_ID is required"),
@@ -57,7 +59,11 @@ const parsed = envSchema.safeParse({
 });
 
 if (!parsed.success) {
-  console.error("❌ Invalid environment variables:", parsed.error.format());
+  // Field names and messages only
+  createLogger({ service: "api" }).fatal(
+    { invalid: parsed.error.flatten().fieldErrors },
+    "Invalid environment variables"
+  );
   throw new Error("Invalid environment configuration");
 }
 

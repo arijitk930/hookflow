@@ -5,6 +5,7 @@ import { prisma } from "@hookflow/db";
 import { createDeliveryProducer } from "@hookflow/queue";
 import { createApp } from "../app.js";
 import { config } from "../config.js";
+import { logger } from "../logger.js";
 import { closeDeliveryProducer, getDeliveryProducer } from "../queue.js";
 import { createTestUsers } from "../test/helpers.js";
 
@@ -90,7 +91,16 @@ describe("queueing deliveries", () => {
     ["fails", () => Promise.reject(new Error("queue down"))],
     ["never finishes", () => new Promise<void>(() => {})],
   ])("still accepts the event when queueing %s", async (_name, enqueueDeliveries) => {
-    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    // Request loggers are children of `logger`, so watch the children it makes
+    const warnings: unknown[] = [];
+    const child = logger.child.bind(logger);
+    const spy = vi.spyOn(logger, "child").mockImplementation(((bindings: object) => {
+      const log = child(bindings);
+      vi.spyOn(log, "warn").mockImplementation(((...args: unknown[]) => {
+        warnings.push(args);
+      }) as typeof log.warn);
+      return log;
+    }) as typeof logger.child);
     const broken = createApp({ authRateLimitMax: 1000, enqueueDeliveries });
     const user = await setup();
 
@@ -100,10 +110,10 @@ describe("queueing deliveries", () => {
     expect(res.body.data.deliveriesCreated).toBe(2);
     const deliveries = await deliveriesOf(res.body.data.id);
     expect(deliveries.map((d) => d.status)).toEqual(["PENDING", "PENDING"]);
-    const logged = errors.mock.calls.flat().join(" ");
+    const logged = JSON.stringify(warnings);
     expect(logged).toContain(res.body.data.id);
     expect(logged).not.toContain("payload-marker");
-    errors.mockRestore();
+    spy.mockRestore();
   }, 30_000);
 
   it("rejects at once when Redis is unreachable", async () => {

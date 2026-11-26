@@ -20,7 +20,7 @@ function isBodyParserError(err: unknown): err is { status: number; type: string 
   return typeof type === "string" && typeof status === "number" && status >= 400 && status < 500;
 }
 
-export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
+export const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
   if (err instanceof ZodError) {
     const details: Record<string, string[]> = {};
     for (const issue of err.issues) {
@@ -81,7 +81,7 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
     return;
   }
 
-  console.error("Unhandled error:", err);
+  req.log.error({ err }, "unhandled error");
   const payload: ApiError = {
     ok: false,
     error: {

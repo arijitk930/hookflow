@@ -85,7 +85,8 @@ export function createEventsRouter(options: EventsRouterOptions): ExpressRouter 
       const { event, replayed } = await ingestEvent(
         req.apiKey!.userId,
         { type, data, idempotencyKey },
-        options.enqueueDeliveries
+        options.enqueueDeliveries,
+        req.log
       );
 
       if (replayed) res.set("Idempotent-Replayed", "true");

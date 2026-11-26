@@ -18,7 +18,7 @@ export interface HealthData {
   };
 }
 
-healthRouter.get("/", async (_req, res) => {
+healthRouter.get("/", async (req, res) => {
   let dbStatus: "connected" | "disconnected" = "disconnected";
   let redisStatus: "connected" | "disconnected" = "disconnected";
 
@@ -26,7 +26,7 @@ healthRouter.get("/", async (_req, res) => {
     await prisma.$queryRawUnsafe("SELECT 1");
     dbStatus = "connected";
   } catch (err) {
-    console.error("Health check - Database error:", err);
+    req.log.error({ err }, "health check: database unavailable");
   }
 
   try {
@@ -37,7 +37,7 @@ healthRouter.get("/", async (_req, res) => {
       redisStatus = "connected";
     }
   } catch (err) {
-    console.error("Health check - Redis error:", err);
+    req.log.warn({ err }, "health check: Redis unavailable");
   }
 
   let storageStatus: "connected" | "disconnected" = "disconnected";
@@ -45,7 +45,7 @@ healthRouter.get("/", async (_req, res) => {
     await checkBucket();
     storageStatus = "connected";
   } catch (err) {
-    console.error("Health check - Storage error:", err);
+    req.log.warn({ err }, "health check: storage unavailable");
   }
 
   // Storage is reported but not required: no feature depends on it yet

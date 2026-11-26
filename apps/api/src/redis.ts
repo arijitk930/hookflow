@@ -1,5 +1,7 @@
 import { Redis } from "ioredis";
+import { createConnectionReporter } from "@hookflow/logger";
 import { config } from "./config.js";
+import { logger } from "./logger.js";
 
 let redisClient: Redis | null = null;
 
@@ -15,12 +17,9 @@ export function getRedisClient(): Redis {
       },
     });
 
-    redisClient.on("error", (err) => {
-      // In tests, avoid cluttering console on expected failures
-      if (config.NODE_ENV !== "test") {
-        console.error("Redis connection error:", err.message);
-      }
-    });
+    const reporter = createConnectionReporter(logger, "Redis");
+    redisClient.on("error", reporter.error);
+    redisClient.on("ready", reporter.ready);
   }
 
   return redisClient;

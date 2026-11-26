@@ -46,12 +46,15 @@ export interface ProducerOptions {
   redisUrl: string;
   prefix?: string;
   onError?: (error: Error) => void;
+  /** Called each time the Redis connection becomes usable. */
+  onReady?: () => void;
 }
 
 export function createDeliveryProducer({
   redisUrl,
   prefix = DEFAULT_QUEUE_PREFIX,
   onError = () => {},
+  onReady = () => {},
 }: ProducerOptions): DeliveryProducer {
   const connection = new Redis(redisUrl, {
     // A producer should give up on a command quickly (workers use `null`)
@@ -60,6 +63,7 @@ export function createDeliveryProducer({
   });
   // Without listeners, connection errors would crash the process
   connection.on("error", onError);
+  connection.on("ready", onReady);
 
   const queue = new Queue<DeliveryJob>(DELIVERY_QUEUE, { connection, prefix });
   queue.on("error", onError);

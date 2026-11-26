@@ -1,5 +1,6 @@
 import { app } from "./app.js";
 import { config } from "./config.js";
+import { logger } from "./logger.js";
 import { prisma } from "@hookflow/db";
 import { closeDeliveryProducer, getDeliveryProducer } from "./queue.js";
 import { closeRedisClient } from "./redis.js";
@@ -9,31 +10,28 @@ import { closeStorageClient } from "./storage.js";
 getDeliveryProducer();
 
 const server = app.listen(config.PORT, () => {
-  console.log(`🚀 HookFlow API listening on http://localhost:${config.PORT}`);
-  console.log(`Environment: ${config.NODE_ENV}`);
+  logger.info({ port: config.PORT, env: config.NODE_ENV }, "HookFlow API listening");
 });
 
 async function shutdown(signal: string) {
-  console.log(`\nReceived ${signal}. Gracefully shutting down...`);
+  logger.info({ signal }, "shutting down");
   server.close(async () => {
-    console.log("HTTP server closed.");
     try {
       await prisma.$disconnect();
-      console.log("Database connection closed.");
       await closeDeliveryProducer();
       await closeRedisClient();
-      console.log("Redis connection closed.");
+      logger.info("shutdown complete");
       closeStorageClient();
       process.exit(0);
     } catch (err) {
-      console.error("Error during graceful shutdown:", err);
+      logger.error({ err }, "error during shutdown");
       process.exit(1);
     }
   });
 
   // Force close after 10s if graceful shutdown hangs
   setTimeout(() => {
-    console.error("Forceful shutdown after timeout.");
+    logger.error("forcing exit after shutdown timeout");
     process.exit(1);
   }, 10000).unref();
 }

@@ -1,4 +1,5 @@
 import { Prisma, prisma } from "@hookflow/db";
+import type { Logger } from "@hookflow/logger";
 import type { DeliveryRef } from "@hookflow/queue";
 import type {
   EventDetailDto,
@@ -67,17 +68,15 @@ function findByIdempotencyKey(userId: string, idempotencyKey: string) {
 async function queueFirstAttempts(
   eventId: string,
   deliveries: { id: string }[],
-  enqueue: EnqueueDeliveries
+  enqueue: EnqueueDeliveries,
+  log: Logger
 ): Promise<void> {
   if (deliveries.length === 0) return;
   try {
     const refs = deliveries.map((d) => ({ deliveryId: d.id, attemptNumber: 1 }));
     await withTimeout(enqueue(refs), ENQUEUE_TIMEOUT_MS);
   } catch (err) {
-    console.error(
-      `Could not queue ${deliveries.length} deliveries for event ${eventId}: ` +
-        (err instanceof Error ? err.message : "unknown error")
-    );
+    log.warn({ err, eventId, deliveries: deliveries.length }, "could not queue deliveries");
   }
 }
 
@@ -89,7 +88,8 @@ async function queueFirstAttempts(
 export async function ingestEvent(
   userId: string,
   input: IngestInput,
-  enqueue: EnqueueDeliveries
+  enqueue: EnqueueDeliveries,
+  log: Logger
 ): Promise<IngestResult> {
   const { type, data, idempotencyKey } = input;
 
@@ -132,7 +132,7 @@ export async function ingestEvent(
     throw err;
   }
 
-  await queueFirstAttempts(created.id, created.deliveries, enqueue);
+  await queueFirstAttempts(created.id, created.deliveries, enqueue, log);
   return { event: toAccepted(created), replayed: false };
 }
 

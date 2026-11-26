@@ -3,19 +3,29 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "main": "./src/main.ts",
   "scripts": {
-    "learn:basics": "tsx examples/01-basics.ts",
+    "dev": "tsx watch src/main.ts",
+    "build": "tsc",
     "typecheck": "tsc --noEmit",
-    "learn:peek": "tsx examples/02-peek.ts"
+    "test": "vitest run",
+    "learn:basics": "tsx examples/01-basics.ts",
+    "learn:peek": "tsx examples/02-peek.ts",
+    "learn:stalled": "tsx examples/03-stalled.ts"
   },
   "dependencies": {
+    "@hookflow/db": "workspace:*",
+    "@hookflow/logger": "workspace:*",
     "@hookflow/queue": "workspace:*",
     "bullmq": "6.7.8",
-    "ioredis": "^5.11.1"
+    "dotenv": "^18.0.9",
+    "ioredis": "^5.11.1",
+    "zod": "^3.24.2"
   },
   "devDependencies": {
     "@types/node": "^20.19.43",
     "tsx": "^4.23.15",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "vitest": "^3.0.7"
   }
 }

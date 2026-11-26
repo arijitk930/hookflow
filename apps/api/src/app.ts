@@ -13,6 +13,7 @@ import type { Resolver } from "./lib/ssrf.js";
 import { enqueueDeliveries } from "./queue.js";
 import type { EnqueueDeliveries } from "./services/events.js";
 import { requireTrustedOrigin } from "./middleware/requireTrustedOrigin.js";
+import { requestLogger } from "./middleware/requestLogger.js";
 import { notFoundHandler } from "./middleware/notFound.js";
 import { errorHandler } from "./middleware/errorHandler.js";
 
@@ -32,6 +33,7 @@ export interface AppOptions {
 export function createApp(options: AppOptions = {}): Express {
   const app = express();
 
+  app.use(requestLogger);
   app.use(helmet());
   // Only the dashboard may call the API with cookies
   app.use(cors({ origin: config.WEB_ORIGIN, credentials: true }));
