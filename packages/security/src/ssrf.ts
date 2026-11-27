@@ -79,8 +79,14 @@ export interface UrlPolicy {
   resolve?: Resolver;
 }
 
+/** "unresolvable" may be temporary; the others will not fix themselves. */
+export type UnsafeUrlReason = "invalid" | "blocked" | "unresolvable";
+
 export class UnsafeUrlError extends Error {
-  constructor(message: string) {
+  constructor(
+    message: string,
+    readonly reason: UnsafeUrlReason = "invalid"
+  ) {
     super(message);
     this.name = "UnsafeUrlError";
   }
@@ -126,7 +132,7 @@ export async function assertSafeUrl(input: string, policy: UrlPolicy): Promise<S
   const port = url.port || (url.protocol === "https:" ? "443" : "80");
   const exempt = policy.allowedPrivateHosts.includes(`${url.hostname}:${port}`);
   const isLiteral = isIP(hostname) !== 0;
-  const notAllowed = new UnsafeUrlError("URL must point to a public host");
+  const notAllowed = new UnsafeUrlError("URL must point to a public host", "blocked");
 
   if (
     !exempt &&
@@ -143,9 +149,9 @@ export async function assertSafeUrl(input: string, policy: UrlPolicy): Promise<S
     try {
       addresses = await resolveWithTimeout(policy.resolve ?? systemResolver, hostname);
     } catch {
-      throw new UnsafeUrlError("Could not resolve the URL's host");
+      throw new UnsafeUrlError("Could not resolve the URL's host", "unresolvable");
     }
-    if (addresses.length === 0) throw new UnsafeUrlError("Could not resolve the URL's host");
+    if (addresses.length === 0) throw new UnsafeUrlError("Could not resolve the URL's host", "unresolvable");
   }
 
   // One private address among public ones is enough to refuse

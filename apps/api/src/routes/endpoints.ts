@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { ApiSuccess } from "@hookflow/shared";
 import { asyncHandler } from "../lib/asyncHandler.js";
 import { eventTypeSchema } from "../lib/eventType.js";
-import type { UrlPolicy } from "../lib/ssrf.js";
+import type { UrlPolicy } from "@hookflow/security";
 import { requireAuth } from "../middleware/requireAuth.js";
 import { createEndpointService } from "../services/endpoints.js";
 

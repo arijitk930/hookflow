@@ -17,6 +17,7 @@
     "@hookflow/db": "workspace:*",
     "@hookflow/logger": "workspace:*",
     "@hookflow/queue": "workspace:*",
+    "@hookflow/security": "workspace:*",
     "@hookflow/shared": "workspace:*",
     "@node-rs/argon2": "^2.2.2",
     "cookie-parser": "^1.4.7",

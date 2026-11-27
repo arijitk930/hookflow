@@ -1,5 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { decryptSecret, encryptSecret } from "./secretBox.js";
+import * as box from "./secretBox.js";
+
+const key = "ab".repeat(32);
+const encryptSecret = (plain: string, context: string) => box.encryptSecret(plain, context, key);
+const decryptSecret = (stored: string, context: string) => box.decryptSecret(stored, context, key);
 
 /** Flips one character in the given dot-separated part. */
 function tamper(stored: string, part: number): string {
@@ -19,6 +23,11 @@ describe("secretBox (AES-256-GCM)", () => {
 
   it("uses a fresh IV every time", () => {
     expect(encryptSecret("whsec_example", "endpoint-1")).not.toBe(stored);
+  });
+
+  it("rejects the wrong key and malformed keys", () => {
+    expect(() => box.decryptSecret(stored, "endpoint-1", "cd".repeat(32))).toThrow();
+    expect(() => box.encryptSecret("x", "endpoint-1", "short")).toThrow("32 bytes");
   });
 
   it("rejects a ciphertext moved to another endpoint", () => {

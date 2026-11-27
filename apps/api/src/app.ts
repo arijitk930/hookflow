@@ -9,7 +9,7 @@ import { apiKeysRouter } from "./routes/apiKeys.js";
 import { createEndpointsRouter } from "./routes/endpoints.js";
 import { createEventsRouter } from "./routes/events.js";
 import { createRateLimiter } from "./middleware/rateLimiter.js";
-import type { Resolver } from "./lib/ssrf.js";
+import type { Resolver } from "@hookflow/security";
 import { enqueueDeliveries } from "./queue.js";
 import type { EnqueueDeliveries } from "./services/events.js";
 import { requireTrustedOrigin } from "./middleware/requireTrustedOrigin.js";

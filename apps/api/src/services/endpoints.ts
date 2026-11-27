@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { prisma } from "@hookflow/db";
 import type { EndpointDto, EndpointWithSecretDto } from "@hookflow/shared";
 import { encryptSecret } from "../lib/secretBox.js";
-import { UnsafeUrlError, assertSafeUrl, type UrlPolicy } from "../lib/ssrf.js";
+import { UnsafeUrlError, assertSafeUrl, type UrlPolicy } from "@hookflow/security";
 import { generateSigningSecret } from "../lib/tokens.js";
 import { AppError } from "../middleware/errorHandler.js";
 

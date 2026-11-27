@@ -17,6 +17,7 @@
     "@hookflow/db": "workspace:*",
     "@hookflow/logger": "workspace:*",
     "@hookflow/queue": "workspace:*",
+    "@hookflow/security": "workspace:*",
     "bullmq": "6.7.8",
     "dotenv": "^18.0.9",
     "ioredis": "^5.11.1",
