@@ -8,15 +8,6 @@ export type Deliver = (claim: Claim, log: Logger) => Promise<void>;
 
 export type ProcessResult = "processed" | "skipped";
 
-/**
- * Temporary until signed HTTP delivery is built. It sends nothing and returns the
- * delivery to its earlier status, so no row looks delivered or stays stuck.
- */
-export const placeholderDeliver: Deliver = async (claim, log) => {
-  log.info("placeholder: no request sent");
-  await releaseClaim(claim);
-};
-
 export function createDeliveryProcessor(deliver: Deliver, log: Logger) {
   return async function processDelivery(job: Job<DeliveryJob>): Promise<ProcessResult> {
     const { deliveryId } = job.data;

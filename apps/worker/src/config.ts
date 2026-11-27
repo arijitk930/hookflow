@@ -16,9 +16,26 @@ const envSchema = z.object({
   QUEUE_PREFIX: z.string().regex(/^[A-Za-z0-9_-]+$/).default("hookflow"),
   // Deliveries handled at once; at most the database pool size (10)
   WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(10).default(5),
+  // Must match the API, which encrypts the signing secrets
+  ENCRYPTION_KEY: z
+    .string()
+    .regex(/^[0-9a-fA-F]{64}$/, "ENCRYPTION_KEY must be 64 hex characters (32 bytes)"),
+  // Kept below the 15 s shutdown limit so a running delivery can finish
+  WEBHOOK_TIMEOUT_MS: z.coerce.number().int().min(100).max(12_000).default(10_000),
+  WEBHOOK_MAX_RESPONSE_BYTES: z.coerce.number().int().min(0).max(65_536).default(65_536),
+  // Comma-separated host:port values exempt from address checks, for local receivers
+  SSRF_ALLOWED_PRIVATE_HOSTS: z
+    .string()
+    .default("")
+    .transform((v) => v.split(",").map((h) => h.trim().toLowerCase()).filter(Boolean)),
 });
 
-const parsed = envSchema.safeParse(process.env);
+const parsed = envSchema
+  .refine((env) => env.NODE_ENV !== "production" || env.SSRF_ALLOWED_PRIVATE_HOSTS.length === 0, {
+    message: "SSRF_ALLOWED_PRIVATE_HOSTS must be empty in production",
+    path: ["SSRF_ALLOWED_PRIVATE_HOSTS"],
+  })
+  .safeParse(process.env);
 
 if (!parsed.success) {
   // Field names and messages only

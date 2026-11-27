@@ -7,7 +7,7 @@ import type {
   IngestEventResponse,
   Page,
 } from "@hookflow/shared";
-import { withTimeout } from "../lib/withTimeout.js";
+import { withTimeout } from "@hookflow/queue";
 import { AppError } from "../middleware/errorHandler.js";
 
 /** Longest an ingestion request waits for the queue. */

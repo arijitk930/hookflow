@@ -1,6 +1,6 @@
 import { Router, type Router as ExpressRouter } from "express";
 import { prisma } from "@hookflow/db";
-import { withTimeout } from "../lib/withTimeout.js";
+import { withTimeout } from "@hookflow/queue";
 import { getRedisClient } from "../redis.js";
 import { checkBucket } from "../storage.js";
 import type { ApiSuccess, ApiError } from "@hookflow/shared";

@@ -1,26 +1,54 @@
 import { prisma } from "@hookflow/db";
-import { createLogger } from "@hookflow/logger";
+import { createConnectionReporter, createLogger } from "@hookflow/logger";
+import { createDeliveryProducer, withTimeout } from "@hookflow/queue";
 import { config } from "./config.js";
-import { placeholderDeliver } from "./processors/delivery.js";
+import { createWebhookDeliver } from "./processors/webhook.js";
 import { createDeliveryWorker } from "./worker.js";
 
 /** Longer than the webhook timeout, so a normal delivery can finish. */
 const SHUTDOWN_TIMEOUT_MS = 15_000;
+const ENQUEUE_TIMEOUT_MS = 5_000;
 
 const log = createLogger({ service: "worker", level: config.LOG_LEVEL });
+
+// The worker also produces: it queues its own retries
+const reporter = createConnectionReporter(log, "Queue");
+const producer = createDeliveryProducer({
+  redisUrl: config.REDIS_URL,
+  prefix: config.QUEUE_PREFIX,
+  onError: reporter.error,
+  onReady: reporter.ready,
+});
+
+const deliver = createWebhookDeliver({
+  send: {
+    policy: {
+      allowHttp: config.NODE_ENV !== "production",
+      allowedPrivateHosts: config.SSRF_ALLOWED_PRIVATE_HOSTS,
+    },
+    timeoutMs: config.WEBHOOK_TIMEOUT_MS,
+    maxResponseBytes: config.WEBHOOK_MAX_RESPONSE_BYTES,
+  },
+  encryptionKey: config.ENCRYPTION_KEY,
+  enqueue: (refs) =>
+    withTimeout(
+      producer.ready().then(() => producer.enqueue(refs)),
+      ENQUEUE_TIMEOUT_MS
+    ),
+});
 
 const delivery = createDeliveryWorker({
   redisUrl: config.REDIS_URL,
   prefix: config.QUEUE_PREFIX,
   concurrency: config.WORKER_CONCURRENCY,
-  deliver: placeholderDeliver,
+  deliver,
   log,
 });
 
 void delivery.ready().then(() =>
   log.info(
     { concurrency: config.WORKER_CONCURRENCY, prefix: config.QUEUE_PREFIX },
-    "worker ready (placeholder delivery: nothing is sent)"
+    "worker ready"
   )
 );
 
@@ -39,6 +67,7 @@ async function shutdown(signal: string) {
 
   try {
     await delivery.close();
+    await producer.close();
     await prisma.$disconnect();
     log.info("shutdown complete");
     process.exit(0);

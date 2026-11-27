@@ -6,6 +6,8 @@
 import { Queue } from "bullmq";
 import { Redis } from "ioredis";
 
+export { withTimeout } from "./withTimeout.js";
+
 export const DELIVERY_QUEUE = "deliveries";
 /** Namespaces our keys in Redis. Tests use a different one. */
 export const DEFAULT_QUEUE_PREFIX = "hookflow";
@@ -19,6 +21,8 @@ export interface DeliveryRef {
   deliveryId: string;
   /** 1 for the first attempt. */
   attemptNumber: number;
+  /** Hold the job back this long, for a scheduled retry. */
+  delayMs?: number;
 }
 
 /**
@@ -85,6 +89,7 @@ export function createDeliveryProducer({
           data: { deliveryId: ref.deliveryId },
           opts: {
             jobId: deliveryJobId(ref),
+            delay: ref.delayMs,
             // Retries are scheduled from the database, not by BullMQ
             attempts: 1,
             // A kept job would block re-adding its ID during recovery
