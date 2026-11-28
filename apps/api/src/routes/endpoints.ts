@@ -1,4 +1,4 @@
-import { Router, type Response, type Router as ExpressRouter } from "express";
+import { Router, type RequestHandler, type Response, type Router as ExpressRouter } from "express";
 import { z } from "zod";
 import type { ApiSuccess } from "@hookflow/shared";
 import { asyncHandler } from "../lib/asyncHandler.js";
@@ -6,6 +6,7 @@ import { eventTypeSchema } from "../lib/eventType.js";
 import type { UrlPolicy } from "@hookflow/security";
 import { requireAuth } from "../middleware/requireAuth.js";
 import { createEndpointService } from "../services/endpoints.js";
+import { sendTestEvent, type EnqueueDeliveries } from "../services/events.js";
 
 const fields = {
   name: z.string().trim().min(1, "Name is required").max(100),
@@ -33,7 +34,15 @@ function send<T>(res: Response, status: number, data: T): void {
   res.status(status).json(body);
 }
 
-export function createEndpointsRouter(urlPolicy: UrlPolicy): ExpressRouter {
+export interface EndpointsRouterOptions {
+  urlPolicy: UrlPolicy;
+  /** Limits test deliveries, which make HookFlow send requests on demand. */
+  testLimiter: RequestHandler;
+  enqueueDeliveries: EnqueueDeliveries;
+}
+
+export function createEndpointsRouter(options: EndpointsRouterOptions): ExpressRouter {
+  const { urlPolicy, testLimiter, enqueueDeliveries } = options;
   const endpoints = createEndpointService(urlPolicy);
   const router = Router();
 
@@ -77,6 +86,15 @@ export function createEndpointsRouter(urlPolicy: UrlPolicy): ExpressRouter {
       const { id } = idParamSchema.parse(req.params);
       await endpoints.remove(req.user!.id, id);
       res.status(204).end();
+    })
+  );
+
+  router.post(
+    "/:id/test",
+    testLimiter,
+    asyncHandler(async (req, res) => {
+      const { id } = idParamSchema.parse(req.params);
+      send(res, 202, await sendTestEvent(req.user!.id, id, enqueueDeliveries, req.log));
     })
   );
 

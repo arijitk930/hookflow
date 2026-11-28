@@ -132,7 +132,11 @@ export interface EventDeliveryDto {
   endpointDeleted: boolean;
   status: DeliveryStatus;
   attemptCount: number;
+  maxAttempts: number;
+  /** When the next attempt is due; null once the delivery has finished. */
+  nextAttemptAt: string | null;
   lastStatusCode: number | null;
+  lastError: string | null;
   createdAt: string;
 }
 
@@ -144,6 +148,12 @@ export interface Page<T> {
   items: T[];
   /** Pass as `cursor` to fetch the next page; null on the last page */
   nextCursor: string | null;
+}
+
+/** Shape returned (202) by POST /api/v1/endpoints/:id/test */
+export interface TestDeliveryResponse {
+  eventId: string;
+  deliveryId: string;
 }
 
 // ─── Analytics ───────────────────────────────────────────────────────────────

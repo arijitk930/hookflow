@@ -8,6 +8,7 @@ import { createAuthRouter } from "./routes/auth.js";
 import { apiKeysRouter } from "./routes/apiKeys.js";
 import { createEndpointsRouter } from "./routes/endpoints.js";
 import { createEventsRouter } from "./routes/events.js";
+import { deliveriesRouter } from "./routes/deliveries.js";
 import { createRateLimiter } from "./middleware/rateLimiter.js";
 import type { Resolver } from "@hookflow/security";
 import { enqueueDeliveries } from "./queue.js";
@@ -17,6 +18,8 @@ import { requestLogger } from "./middleware/requestLogger.js";
 import { notFoundHandler } from "./middleware/notFound.js";
 import { errorHandler } from "./middleware/errorHandler.js";
 
+const TEST_DELIVERIES_PER_MINUTE = 20;
+
 export interface AppOptions {
   /** Override AUTH_RATE_LIMIT_MAX (used by tests). */
   authRateLimitMax?: number;
@@ -24,6 +27,8 @@ export interface AppOptions {
   eventRateLimit?: number;
   /** Override INGEST_AUTH_FAILURE_LIMIT (used by tests). */
   ingestAuthFailureLimit?: number;
+  /** Override the test-delivery limit (used by tests). */
+  testDeliveryLimit?: number;
   /** Override DNS resolution for endpoint URL checks (used by tests). */
   resolveHost?: Resolver;
   /** Override how deliveries are queued (used by tests). */
@@ -41,13 +46,15 @@ export function createApp(options: AppOptions = {}): Express {
   app.use(requireTrustedOrigin(config.WEB_ORIGIN));
   app.use(cookieParser());
 
+  const enqueue = options.enqueueDeliveries ?? enqueueDeliveries;
+
   // Mounted before the global body parser: ingestion authenticates first and
   // applies its own, smaller size limit
   app.use(
     "/api/v1/events",
     createEventsRouter({
       maxBytes: config.EVENT_MAX_BYTES,
-      enqueueDeliveries: options.enqueueDeliveries ?? enqueueDeliveries,
+      enqueueDeliveries: enqueue,
       authFailureLimiter: createRateLimiter({
         windowMs: 15 * 60 * 1000,
         limit: options.ingestAuthFailureLimit ?? config.INGEST_AUTH_FAILURE_LIMIT,
@@ -78,11 +85,21 @@ export function createApp(options: AppOptions = {}): Express {
   app.use(
     "/api/v1/endpoints",
     createEndpointsRouter({
-      allowHttp: config.NODE_ENV !== "production",
-      allowedPrivateHosts: config.SSRF_ALLOWED_PRIVATE_HOSTS,
-      resolve: options.resolveHost,
+      urlPolicy: {
+        allowHttp: config.NODE_ENV !== "production",
+        allowedPrivateHosts: config.SSRF_ALLOWED_PRIVATE_HOSTS,
+        resolve: options.resolveHost,
+      },
+      enqueueDeliveries: enqueue,
+      testLimiter: createRateLimiter({
+        windowMs: 60 * 1000,
+        limit: options.testDeliveryLimit ?? TEST_DELIVERIES_PER_MINUTE,
+        // The router has already required a session
+        keyGenerator: (req) => req.user!.id,
+      }),
     })
   );
+  app.use("/api/v1/deliveries", deliveriesRouter);
 
   // 404 & Error handlers
   app.use(notFoundHandler);

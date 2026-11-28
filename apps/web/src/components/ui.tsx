@@ -141,9 +141,14 @@ export function PageHeader({
 const badgeStyles = {
   success: "bg-emerald-400/10 text-emerald-300",
   muted: "bg-white/6 text-slate-400",
+  danger: "bg-rose-400/10 text-rose-300",
+  warning: "bg-amber-400/10 text-amber-300",
+  info: "bg-sky-400/10 text-sky-300",
 } as const;
 
-export function Badge({ tone, children }: { tone: keyof typeof badgeStyles; children: ReactNode }) {
+export type Tone = keyof typeof badgeStyles;
+
+export function Badge({ tone, children }: { tone: Tone; children: ReactNode }) {
   return (
     <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${badgeStyles[tone]}`}>
       {children}

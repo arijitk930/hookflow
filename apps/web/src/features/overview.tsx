@@ -2,19 +2,21 @@
 
 import Link from "next/link";
 import { CheckCircle2, Circle } from "lucide-react";
-import type { ApiKeyDto, EndpointDto } from "@hookflow/shared";
+import type { ApiKeyDto, EndpointDto, EventSummaryDto, Page } from "@hookflow/shared";
 import { api } from "@/lib/api";
 import { useResource } from "@/lib/use-resource";
 import { Card, ErrorMessage, Loading, PageHeader } from "@/components/ui";
 
 const loadSetup = async (signal: AbortSignal) => {
-  const [endpoints, keys] = await Promise.all([
+  const [endpoints, keys, events] = await Promise.all([
     api<EndpointDto[]>("/endpoints", { signal }),
     api<ApiKeyDto[]>("/api-keys", { signal }),
+    api<Page<EventSummaryDto>>("/events?limit=1", { signal }),
   ]);
   return {
     activeEndpoints: endpoints.filter((e) => e.isActive).length,
     activeKeys: keys.filter((k) => !k.revokedAt).length,
+    hasEvents: events.items.length > 0,
   };
 };
 
@@ -38,6 +40,15 @@ export function Overview() {
             Choose the URL that receives webhooks and the event types it subscribes to.
           </Step>
           <Step
+            done={data.hasEvents}
+            title="Send a test delivery"
+            detail={data.hasEvents ? "Events received" : "No events yet"}
+            href={data.hasEvents ? "/events" : "/endpoints"}
+            link={data.hasEvents ? "View events" : "Send a test from an endpoint"}
+          >
+            Check that your receiver gets the request and verifies its signature.
+          </Step>
+          <Step
             done={data.activeKeys > 0}
             title="Create an API key"
             detail={`${data.activeKeys} active`}
@@ -49,7 +60,7 @@ export function Overview() {
         </ol>
       )}
       <p className="mt-8 text-sm text-slate-500">
-        Event history, delivery attempts and charts aren&apos;t in the dashboard yet.
+        A delivery log across all events and charts aren&apos;t in the dashboard yet.
       </p>
     </>
   );

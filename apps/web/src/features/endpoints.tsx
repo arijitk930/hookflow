@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Plus } from "lucide-react";
-import type { EndpointDto, EndpointWithSecretDto } from "@hookflow/shared";
+import { useRouter } from "next/navigation";
+import { Plus, Send } from "lucide-react";
+import type { EndpointDto, EndpointWithSecretDto, TestDeliveryResponse } from "@hookflow/shared";
 import { api, errorMessage } from "@/lib/api";
 import { useResource } from "@/lib/use-resource";
 import { SecretDialog } from "@/components/secret-dialog";
@@ -29,12 +30,29 @@ export function Endpoints() {
   const { data: endpoints, error, reload } = useResource(loadEndpoints);
   const [dialog, setDialog] = useState<Dialog>();
   const [toggling, setToggling] = useState<string>();
+  const [testing, setTesting] = useState<string>();
+  const router = useRouter();
   const [actionError, setActionError] = useState<string>();
 
   // Next keeps hidden pages in memory; a secret must not survive leaving this one
   useEffect(() => () => setDialog(undefined), []);
 
   const close = () => setDialog(undefined);
+
+  async function sendTest(endpoint: EndpointDto) {
+    setTesting(endpoint.id);
+    setActionError(undefined);
+    try {
+      const { eventId } = await api<TestDeliveryResponse>(`/endpoints/${endpoint.id}/test`, {
+        method: "POST",
+      });
+      router.push(`/events/${eventId}`);
+    } catch (err) {
+      setActionError(errorMessage(err));
+    } finally {
+      setTesting(undefined);
+    }
+  }
 
   async function toggle(endpoint: EndpointDto) {
     setToggling(endpoint.id);
@@ -96,6 +114,15 @@ export function Endpoints() {
                 ))}
               </ul>
               <div className="mt-4 flex flex-wrap gap-2 border-t border-white/8 pt-4">
+                <Button
+                  onClick={() => sendTest(endpoint)}
+                  busy={testing === endpoint.id}
+                  disabled={!endpoint.isActive}
+                  title={endpoint.isActive ? undefined : "Resume the endpoint to send a test"}
+                >
+                  <Send size={15} aria-hidden />
+                  Send test
+                </Button>
                 <Button variant="secondary" onClick={() => setDialog({ kind: "edit", endpoint })}>
                   Edit
                 </Button>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { Suspense, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Activity, LayoutDashboard, LogOut, Send, Settings2, Webhook } from "lucide-react";
@@ -13,7 +13,7 @@ import { Button, ErrorMessage } from "./ui";
 const navigation = [
   { label: "Overview", icon: LayoutDashboard, href: "/" },
   { label: "Endpoints", icon: Webhook, href: "/endpoints" },
-  { label: "Events", icon: Activity, href: null },
+  { label: "Events", icon: Activity, href: "/events" },
   { label: "Deliveries", icon: Send, href: null },
   { label: "Settings", icon: Settings2, href: "/settings" },
 ] as const;
@@ -67,7 +67,10 @@ export function Shell({ children }: { children: ReactNode }) {
           </div>
         </Link>
 
-        <Navigation />
+        {/* On /events/[id] the path is only known at request time */}
+        <Suspense fallback={<NavigationLinks pathname="" />}>
+          <Navigation />
+        </Suspense>
 
         <div className="mt-4 flex items-center gap-3 border-t border-white/8 pt-4 lg:mt-auto">
           <p className="min-w-0 flex-1 truncate text-sm text-slate-400" title={user?.email}>
@@ -98,8 +101,10 @@ export function Shell({ children }: { children: ReactNode }) {
 }
 
 function Navigation() {
-  const pathname = usePathname();
+  return <NavigationLinks pathname={usePathname()} />;
+}
 
+function NavigationLinks({ pathname }: { pathname: string }) {
   return (
     <nav aria-label="Main" className="mt-5 flex flex-wrap gap-1 lg:mt-10 lg:flex-col">
       {navigation.map(({ label, icon: Icon, href }) => {
@@ -115,7 +120,7 @@ function Navigation() {
             </span>
           );
         }
-        const current = pathname === href;
+        const current = pathname === href || (href !== "/" && pathname.startsWith(`${href}/`));
         return (
           <Link
             key={label}

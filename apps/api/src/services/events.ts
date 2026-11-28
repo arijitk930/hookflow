@@ -6,6 +6,7 @@ import type {
   EventSummaryDto,
   IngestEventResponse,
   Page,
+  TestDeliveryResponse,
 } from "@hookflow/shared";
 import { withTimeout } from "@hookflow/queue";
 import { AppError } from "../middleware/errorHandler.js";
@@ -136,6 +137,41 @@ export async function ingestEvent(
   return { event: toAccepted(created), replayed: false };
 }
 
+export const TEST_EVENT_TYPE = "hookflow.test";
+
+/**
+ * Creates a real event for one endpoint, whatever it subscribes to, so a test
+ * takes the same path as any other delivery: queue, worker, signature, retries.
+ */
+export async function sendTestEvent(
+  userId: string,
+  endpointId: string,
+  enqueue: EnqueueDeliveries,
+  log: Logger
+): Promise<TestDeliveryResponse> {
+  const endpoint = await prisma.endpoint.findFirst({
+    where: { id: endpointId, userId, deletedAt: null },
+    select: { isActive: true },
+  });
+  if (!endpoint) throw new AppError(404, "NOT_FOUND", "Endpoint not found");
+  if (!endpoint.isActive) {
+    throw new AppError(409, "ENDPOINT_PAUSED", "Resume the endpoint before sending a test");
+  }
+
+  const event = await prisma.event.create({
+    data: {
+      userId,
+      type: TEST_EVENT_TYPE,
+      payload: { message: "Test delivery from HookFlow", endpointId },
+      deliveries: { create: [{ endpointId, nextAttemptAt: new Date() }] },
+    },
+    select: { id: true, deliveries: { select: { id: true } } },
+  });
+
+  await queueFirstAttempts(event.id, event.deliveries, enqueue, log);
+  return { eventId: event.id, deliveryId: event.deliveries[0]!.id };
+}
+
 export async function listEvents(
   userId: string,
   { type, from, to, limit, cursor }: ListFilters
@@ -193,7 +229,10 @@ export async function getEvent(userId: string, id: string): Promise<EventDetailD
       endpointDeleted: d.endpoint.deletedAt !== null,
       status: d.status,
       attemptCount: d.attemptCount,
+      maxAttempts: d.maxAttempts,
+      nextAttemptAt: d.nextAttemptAt?.toISOString() ?? null,
       lastStatusCode: d.lastStatusCode,
+      lastError: d.lastError,
       createdAt: d.createdAt.toISOString(),
     })),
   };
