@@ -78,8 +78,6 @@ Prisma 7, PostgreSQL, BullMQ 6, Redis 7, Vitest, pnpm workspaces.
 ```bash
 git clone https://github.com/arijitk930/hookflow.git
 cd hookflow
-# Until it is merged, the current work is on this branch:
-git checkout feat/api-keys-and-endpoints
 pnpm install
 ```
 
