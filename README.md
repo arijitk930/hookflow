@@ -22,7 +22,8 @@ calling internal addresses, and show what happened. HookFlow handles those parts
 - **Events:** authenticated ingestion with idempotency keys and a size limit.
 - **Delivery:** background workers, HMAC signatures, retries with backoff, recovery
   of missed work, manual retry.
-- **Dashboard:** setup checklist, endpoints, events, attempt history, API keys.
+- **Dashboard:** setup checklist, endpoints, events, a filterable delivery log with
+  attempt history, API keys.
 
 ## Architecture
 
@@ -275,10 +276,13 @@ All routes are under `/api/v1`. Errors have the shape
 | `POST /endpoints/:id/rotate-secret`, `POST /endpoints/:id/test` | Session |
 | `POST /events` | API key |
 | `GET /events`, `GET /events/:id` | Session |
+| `GET /deliveries`, `GET /deliveries/:id` | Session |
 | `GET /deliveries/:id/attempts`, `POST /deliveries/:id/retry` | Session |
 | `GET /health` | None |
 
 `GET /events` accepts `type`, `from`, `to`, `limit` (1–100) and `cursor`.
+`GET /deliveries` also accepts `status` and `endpointId`. `from` and `to` are ISO-8601
+times and refer to when the event was received.
 
 ## Security
 
@@ -317,11 +321,11 @@ pnpm lint
 pnpm build
 ```
 
-The suite has 282 tests covering authentication, access isolation, idempotency, URL
-safety, signatures, retry rules, concurrency, recovery and manual retry.
+The suite has 302 tests covering authentication, access isolation, idempotency, URL
+safety, signatures, retry rules, concurrency, recovery, manual retry and delivery listing.
 
 - Two tests need real Neon object storage. With a local database and placeholder
-  storage values, **280 pass and those 2 fail**.
+  storage values, those 2 fail and the rest are expected to pass.
 - Tests write to the database in `DATABASE_URL` and clean up their own rows. Use a
   separate database, and stop your development worker while testing.
 - If Redis is not running, the tests hang instead of failing.
@@ -354,7 +358,6 @@ change, and it is not ready for production use.
 
 Planned next:
 
-- [ ] Deliveries page with filters, pagination and detail view
 - [ ] Overview analytics: success rate, response times, volume chart, endpoint health
 - [ ] OpenAPI documentation
 - [ ] Database seed data and root database scripts

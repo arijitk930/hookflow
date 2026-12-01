@@ -10,6 +10,7 @@ import type {
 import { asyncHandler } from "../lib/asyncHandler.js";
 import { eventTypeSchema } from "../lib/eventType.js";
 import { findJsonProblem } from "../lib/jsonSafety.js";
+import { listQueryShape, orderedRange } from "../lib/listQuery.js";
 import { AppError } from "../middleware/errorHandler.js";
 import { requireApiKey } from "../middleware/requireApiKey.js";
 import { requireAuth } from "../middleware/requireAuth.js";
@@ -39,16 +40,10 @@ const idempotencyKeySchema = z
 const listSchema = z
   .object({
     type: eventTypeSchema.optional(),
-    from: z.string().datetime({ offset: true }).pipe(z.coerce.date()).optional(),
-    to: z.string().datetime({ offset: true }).pipe(z.coerce.date()).optional(),
-    limit: z.coerce.number().int().min(1).max(100).default(25),
-    cursor: z.string().min(1).max(64).optional(),
+    ...listQueryShape,
   })
   .strict()
-  .refine((q) => !q.from || !q.to || q.from <= q.to, {
-    message: "`from` must not be after `to`",
-    path: ["from"],
-  });
+  .refine(...orderedRange);
 
 const idParamSchema = z.object({ id: z.string().min(1).max(64) });
 

@@ -1,7 +1,12 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from "react";
+import type {
+  ButtonHTMLAttributes,
+  InputHTMLAttributes,
+  ReactNode,
+  SelectHTMLAttributes,
+} from "react";
 import { CircleAlert, LoaderCircle } from "lucide-react";
 import { errorMessage } from "@/lib/api";
 
@@ -65,6 +70,53 @@ export function Field({
         </p>
       )}
     </div>
+  );
+}
+
+export function SelectField({
+  label,
+  children,
+  ...props
+}: SelectHTMLAttributes<HTMLSelectElement> & { label: string }) {
+  const id = useId();
+  return (
+    <div>
+      <label htmlFor={id} className="mb-1.5 block text-sm font-medium text-slate-300">
+        {label}
+      </label>
+      <select
+        id={id}
+        className="w-full rounded-lg border border-white/12 bg-[#0b1020] px-3 py-2 text-sm text-slate-100"
+        {...props}
+      >
+        {children}
+      </select>
+    </div>
+  );
+}
+
+export function LoadMore({
+  show,
+  busy,
+  error,
+  onClick,
+}: {
+  show: boolean;
+  busy: boolean;
+  error?: string;
+  onClick: () => void;
+}) {
+  return (
+    <>
+      {error && <ErrorMessage>{error}</ErrorMessage>}
+      {show && (
+        <div className="text-center">
+          <Button variant="secondary" onClick={onClick} busy={busy}>
+            Load more
+          </Button>
+        </div>
+      )}
+    </>
   );
 }
 

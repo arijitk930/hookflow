@@ -60,7 +60,7 @@ export function Overview() {
         </ol>
       )}
       <p className="mt-8 text-sm text-slate-500">
-        A delivery log across all events and charts aren&apos;t in the dashboard yet.
+        Statistics and charts aren&apos;t in the dashboard yet.
       </p>
     </>
   );

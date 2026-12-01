@@ -1,8 +1,16 @@
-import { prisma } from "@hookflow/db";
+import { Prisma, prisma } from "@hookflow/db";
 import type { Logger } from "@hookflow/logger";
 import { ATTEMPTS_PER_ROUND, withTimeout } from "@hookflow/queue";
-import type { DeliveryAttemptDto, RetryDeliveryResponse } from "@hookflow/shared";
+import type {
+  DeliveryAttemptDto,
+  DeliveryDetailDto,
+  DeliveryStatus,
+  DeliverySummaryDto,
+  Page,
+  RetryDeliveryResponse,
+} from "@hookflow/shared";
 import { AppError } from "../middleware/errorHandler.js";
+import { deliveryInclude, toEventDelivery } from "./deliveryDto.js";
 import { ENQUEUE_TIMEOUT_MS, type EnqueueDeliveries } from "./events.js";
 import { retryBlockedReason } from "./retryRules.js";
 
@@ -12,6 +20,114 @@ const MAX_ATTEMPTS_RETURNED = 100;
 const notFound = () => new AppError(404, "NOT_FOUND", "Delivery not found");
 const notFailed = () =>
   new AppError(409, "DELIVERY_NOT_FAILED", "Only a failed delivery can be retried");
+
+export interface DeliveryFilters {
+  status?: DeliveryStatus;
+  endpointId?: string;
+  type?: string;
+  from?: Date;
+  to?: Date;
+  limit: number;
+  cursor?: string;
+}
+
+/** Timestamps are stored without a zone, as UTC, whatever the session's zone is. */
+const utc = (date: Date) => Prisma.sql`(${date.toISOString()}::timestamptz AT TIME ZONE 'UTC')`;
+
+/**
+ * The IDs on one page, newest event first. Hand-written because Prisma joins the
+ * event table twice to filter and order by it, reading thousands of pages where
+ * this reads dozens. Every value is a bound parameter.
+ */
+async function findPageIds(
+  userId: string,
+  { status, endpointId, type, from, to, limit, cursor }: DeliveryFilters
+): Promise<string[]> {
+  // The owner condition comes first and is never optional
+  const conditions = [Prisma.sql`e."userId" = ${userId}`];
+  if (status) conditions.push(Prisma.sql`d."status" = ${status}::"DeliveryStatus"`);
+  if (endpointId) conditions.push(Prisma.sql`d."endpointId" = ${endpointId}`);
+  if (type) conditions.push(Prisma.sql`e."type" = ${type}`);
+  if (from) conditions.push(Prisma.sql`e."createdAt" >= ${utc(from)}`);
+  if (to) conditions.push(Prisma.sql`e."createdAt" <= ${utc(to)}`);
+
+  if (cursor) {
+    const after = await prisma.delivery.findFirst({
+      where: { id: cursor, event: { userId } },
+      select: { event: { select: { createdAt: true } } },
+    });
+    if (!after) throw new AppError(400, "INVALID_CURSOR", "Unknown pagination cursor");
+    // Keyset, not "skip the cursor row": that row may no longer match the filters.
+    // The first condition is implied by the second, and lets the index seek
+    const at = utc(after.event.createdAt);
+    conditions.push(
+      Prisma.sql`e."createdAt" <= ${at}`,
+      Prisma.sql`(e."createdAt" < ${at} OR d."id" < ${cursor})`
+    );
+  }
+
+  const rows = await prisma.$queryRaw<{ id: string }[]>`
+    SELECT d."id"
+    FROM "Delivery" d
+    JOIN "Event" e ON e."id" = d."eventId"
+    WHERE ${Prisma.join(conditions, " AND ")}
+    ORDER BY e."createdAt" DESC, d."id" DESC
+    LIMIT ${limit + 1}
+  `;
+  return rows.map((row) => row.id);
+}
+
+export async function listDeliveries(
+  userId: string,
+  filters: DeliveryFilters
+): Promise<Page<DeliverySummaryDto>> {
+  // One extra ID tells us whether another page exists
+  const ids = await findPageIds(userId, filters);
+  const pageIds = ids.slice(0, filters.limit);
+
+  const rows = await prisma.delivery.findMany({
+    where: { id: { in: pageIds }, event: { userId } },
+    include: { ...deliveryInclude, event: { select: { type: true, createdAt: true } } },
+  });
+  const byId = new Map(rows.map((row) => [row.id, row]));
+
+  return {
+    // `in` returns rows in no particular order
+    items: pageIds.flatMap((id) => {
+      const row = byId.get(id);
+      if (!row) return [];
+      return {
+        id,
+        eventId: row.eventId,
+        eventType: row.event.type,
+        endpointId: row.endpointId,
+        endpointName: row.endpoint.name,
+        endpointDeleted: row.endpoint.deletedAt !== null,
+        status: row.status,
+        attemptCount: row.attemptCount,
+        maxAttempts: row.maxAttempts,
+        lastStatusCode: row.lastStatusCode,
+        createdAt: row.event.createdAt.toISOString(),
+      };
+    }),
+    nextCursor: ids.length > filters.limit ? pageIds[pageIds.length - 1]! : null,
+  };
+}
+
+export async function getDelivery(userId: string, id: string): Promise<DeliveryDetailDto> {
+  const row = await prisma.delivery.findFirst({
+    where: { id, event: { userId } },
+    include: { ...deliveryInclude, event: { select: { type: true, payload: true } } },
+  });
+  if (!row) throw notFound();
+
+  return {
+    ...toEventDelivery(row),
+    eventId: row.eventId,
+    eventType: row.event.type,
+    payload: row.event.payload as Record<string, unknown>,
+  };
+}
 
 /**
  * Gives a failed delivery another round of attempts. Attempt numbers carry on,

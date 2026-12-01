@@ -3,11 +3,19 @@
 import { useCallback, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { RefreshCw } from "lucide-react";
-import type { EventSummaryDto, Page } from "@hookflow/shared";
-import { api, errorMessage } from "@/lib/api";
+import type { EventSummaryDto } from "@hookflow/shared";
 import { formatPreciseTime } from "@/lib/format";
-import { useResource } from "@/lib/use-resource";
-import { Button, Card, EmptyState, ErrorMessage, Field, Loading, PageHeader } from "@/components/ui";
+import { usePagedList } from "@/lib/use-paged-list";
+import {
+  Button,
+  Card,
+  EmptyState,
+  ErrorMessage,
+  Field,
+  LoadMore,
+  Loading,
+  PageHeader,
+} from "@/components/ui";
 
 function eventsPath(type: string, cursor?: string): string {
   const query = new URLSearchParams();
@@ -60,35 +68,11 @@ export function Events() {
 }
 
 function EventList({ type }: { type: string }) {
-  const load = useCallback(
-    (signal: AbortSignal) => api<Page<EventSummaryDto>>(eventsPath(type), { signal }),
-    [type]
-  );
-  const { data: first, error, reload } = useResource(load);
-  // Later pages, valid only while the first page they follow is still shown
-  const [more, setMore] = useState<Page<EventSummaryDto> & { after: Page<EventSummaryDto> }>();
-  const [busy, setBusy] = useState(false);
-  const [moreError, setMoreError] = useState<string>();
+  const path = useCallback((cursor?: string) => eventsPath(type, cursor), [type]);
+  const { items, error, reload, hasMore, loadMore, loadingMore, moreError } =
+    usePagedList<EventSummaryDto>(path);
 
-  const extra = more && more.after === first ? more : undefined;
-  const items = first ? [...first.items, ...(extra?.items ?? [])] : [];
-  const nextCursor = extra ? extra.nextCursor : first?.nextCursor;
-
-  async function loadMore() {
-    if (!first || !nextCursor) return;
-    setBusy(true);
-    setMoreError(undefined);
-    try {
-      const page = await api<Page<EventSummaryDto>>(eventsPath(type, nextCursor));
-      setMore({ after: first, items: [...(extra?.items ?? []), ...page.items], nextCursor: page.nextCursor });
-    } catch (err) {
-      setMoreError(errorMessage(err));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  if (!first) return error ? <ErrorMessage onRetry={reload}>{error}</ErrorMessage> : <Loading />;
+  if (!items) return error ? <ErrorMessage onRetry={reload}>{error}</ErrorMessage> : <Loading />;
 
   if (items.length === 0) {
     return (
@@ -132,14 +116,7 @@ function EventList({ type }: { type: string }) {
           ))}
         </ul>
       </Card>
-      {moreError && <ErrorMessage>{moreError}</ErrorMessage>}
-      {nextCursor && (
-        <div className="text-center">
-          <Button variant="secondary" onClick={loadMore} busy={busy}>
-            Load more
-          </Button>
-        </div>
-      )}
+      <LoadMore show={hasMore} busy={loadingMore} error={moreError} onClick={loadMore} />
     </div>
   );
 }

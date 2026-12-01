@@ -1,12 +1,31 @@
 import { Router, type RequestHandler, type Router as ExpressRouter } from "express";
 import { z } from "zod";
-import type { ApiSuccess, DeliveryAttemptDto, RetryDeliveryResponse } from "@hookflow/shared";
+import type {
+  ApiSuccess,
+  DeliveryAttemptDto,
+  DeliveryDetailDto,
+  DeliverySummaryDto,
+  Page,
+  RetryDeliveryResponse,
+} from "@hookflow/shared";
 import { asyncHandler } from "../lib/asyncHandler.js";
+import { eventTypeSchema } from "../lib/eventType.js";
+import { listQueryShape, orderedRange } from "../lib/listQuery.js";
 import { requireAuth } from "../middleware/requireAuth.js";
-import { listAttempts, retryDelivery } from "../services/deliveries.js";
+import { getDelivery, listAttempts, listDeliveries, retryDelivery } from "../services/deliveries.js";
 import type { EnqueueDeliveries } from "../services/events.js";
 
 const idParamSchema = z.object({ id: z.string().min(1).max(64) });
+
+const listSchema = z
+  .object({
+    status: z.enum(["PENDING", "PROCESSING", "RETRYING", "SUCCEEDED", "FAILED"]).optional(),
+    endpointId: z.string().min(1).max(64).optional(),
+    type: eventTypeSchema.optional(),
+    ...listQueryShape,
+  })
+  .strict()
+  .refine(...orderedRange);
 
 export interface DeliveriesRouterOptions {
   /** Limits manual retries, which make HookFlow send requests on demand. */
@@ -19,6 +38,25 @@ export function createDeliveriesRouter(options: DeliveriesRouterOptions): Expres
 
   // Every route is dashboard-only and scoped to the signed-in user
   router.use(requireAuth);
+
+  router.get(
+    "/",
+    asyncHandler(async (req, res) => {
+      const data = await listDeliveries(req.user!.id, listSchema.parse(req.query));
+      const body: ApiSuccess<Page<DeliverySummaryDto>> = { ok: true, data };
+      res.json(body);
+    })
+  );
+
+  router.get(
+    "/:id",
+    asyncHandler(async (req, res) => {
+      const { id } = idParamSchema.parse(req.params);
+      const data = await getDelivery(req.user!.id, id);
+      const body: ApiSuccess<DeliveryDetailDto> = { ok: true, data };
+      res.json(body);
+    })
+  );
 
   router.get(
     "/:id/attempts",

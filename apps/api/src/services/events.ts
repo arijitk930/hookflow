@@ -10,7 +10,7 @@ import type {
 } from "@hookflow/shared";
 import { withTimeout } from "@hookflow/queue";
 import { AppError } from "../middleware/errorHandler.js";
-import { retryBlockedReason } from "./retryRules.js";
+import { deliveryInclude, toEventDelivery } from "./deliveryDto.js";
 
 /** Longest an ingestion request waits for the queue. */
 export const ENQUEUE_TIMEOUT_MS = 1000;
@@ -210,8 +210,7 @@ export async function getEvent(userId: string, id: string): Promise<EventDetailD
     include: {
       deliveries: {
         orderBy: { createdAt: "asc" },
-        // History includes soft-deleted endpoints, flagged as such
-        include: { endpoint: { select: { name: true, isActive: true, deletedAt: true } } },
+        include: deliveryInclude,
       },
     },
   });
@@ -223,19 +222,6 @@ export async function getEvent(userId: string, id: string): Promise<EventDetailD
     payload: row.payload as Record<string, unknown>,
     idempotencyKey: row.idempotencyKey,
     createdAt: row.createdAt.toISOString(),
-    deliveries: row.deliveries.map((d) => ({
-      id: d.id,
-      endpointId: d.endpointId,
-      endpointName: d.endpoint.name,
-      endpointDeleted: d.endpoint.deletedAt !== null,
-      status: d.status,
-      attemptCount: d.attemptCount,
-      maxAttempts: d.maxAttempts,
-      nextAttemptAt: d.nextAttemptAt?.toISOString() ?? null,
-      lastStatusCode: d.lastStatusCode,
-      lastError: d.lastError,
-      retryBlockedReason: d.status === "FAILED" ? retryBlockedReason(d) : null,
-      createdAt: d.createdAt.toISOString(),
-    })),
+    deliveries: row.deliveries.map(toEventDelivery),
   };
 }

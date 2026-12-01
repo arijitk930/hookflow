@@ -146,6 +146,29 @@ export interface EventDetailDto extends EventDto {
   deliveries: EventDeliveryDto[];
 }
 
+/** List item for the deliveries log */
+export interface DeliverySummaryDto {
+  id: string;
+  eventId: string;
+  eventType: string;
+  endpointId: string;
+  endpointName: string;
+  endpointDeleted: boolean;
+  status: DeliveryStatus;
+  attemptCount: number;
+  maxAttempts: number;
+  lastStatusCode: number | null;
+  /** When the event was received: what the list is ordered and filtered by */
+  createdAt: string;
+}
+
+/** One delivery with the event it carries. Attempts have their own route. */
+export interface DeliveryDetailDto extends EventDeliveryDto {
+  eventId: string;
+  eventType: string;
+  payload: Record<string, unknown>;
+}
+
 export interface Page<T> {
   items: T[];
   /** Pass as `cursor` to fetch the next page; null on the last page */

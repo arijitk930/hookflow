@@ -9,12 +9,11 @@ import { api, errorMessage, setUnauthorizedHandler } from "@/lib/api";
 import { useResource } from "@/lib/use-resource";
 import { Button, ErrorMessage } from "./ui";
 
-// Pages without a link yet are shown as "Soon" rather than as working controls
 const navigation = [
   { label: "Overview", icon: LayoutDashboard, href: "/" },
   { label: "Endpoints", icon: Webhook, href: "/endpoints" },
   { label: "Events", icon: Activity, href: "/events" },
-  { label: "Deliveries", icon: Send, href: null },
+  { label: "Deliveries", icon: Send, href: "/deliveries" },
   { label: "Settings", icon: Settings2, href: "/settings" },
 ] as const;
 
@@ -109,17 +108,6 @@ function NavigationLinks({ pathname }: { pathname: string }) {
     <nav aria-label="Main" className="mt-5 flex flex-wrap gap-1 lg:mt-10 lg:flex-col">
       {navigation.map(({ label, icon: Icon, href }) => {
         const base = "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm";
-        if (!href) {
-          return (
-            <span key={label} aria-disabled="true" className={`${base} cursor-not-allowed text-slate-600`}>
-              <Icon size={18} aria-hidden />
-              {label}
-              <span className="rounded bg-white/5 px-1.5 py-0.5 text-[10px] tracking-wide uppercase lg:ml-auto">
-                Soon
-              </span>
-            </span>
-          );
-        }
         const current = pathname === href || (href !== "/" && pathname.startsWith(`${href}/`));
         return (
           <Link
