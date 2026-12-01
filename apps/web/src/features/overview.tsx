@@ -1,107 +1,299 @@
 "use client";
 
+import { useCallback, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { CheckCircle2, Circle } from "lucide-react";
-import type { ApiKeyDto, EndpointDto, EventSummaryDto, Page } from "@hookflow/shared";
+import {
+  CircleCheck,
+  CircleDashed,
+  CirclePause,
+  CircleX,
+  RefreshCw,
+  TriangleAlert,
+} from "lucide-react";
+import type { DeliverySummaryDto, EndpointHealth, OverviewDto, Page } from "@hookflow/shared";
 import { api } from "@/lib/api";
+import {
+  deliveriesLink,
+  formatCount,
+  formatDuration,
+  formatRate,
+  healthMeta,
+  overviewPath,
+  RANGES,
+  type Range,
+} from "@/lib/overview";
 import { useResource } from "@/lib/use-resource";
-import { Card, ErrorMessage, Loading, PageHeader } from "@/components/ui";
+import { Badge, Button, Card, ErrorMessage, Loading, PageHeader } from "@/components/ui";
+import { DeliveryRow } from "./delivery-row";
+import { SetupChecklist } from "./setup-checklist";
+import { VolumeChart } from "./volume-chart";
 
-const loadSetup = async (signal: AbortSignal) => {
-  const [endpoints, keys, events] = await Promise.all([
-    api<EndpointDto[]>("/endpoints", { signal }),
-    api<ApiKeyDto[]>("/api-keys", { signal }),
-    api<Page<EventSummaryDto>>("/events?limit=1", { signal }),
-  ]);
-  return {
-    activeEndpoints: endpoints.filter((e) => e.isActive).length,
-    activeKeys: keys.filter((k) => !k.revokedAt).length,
-    hasEvents: events.items.length > 0,
-  };
-};
+const RECENT = 5;
 
 export function Overview() {
-  const { data, error, reload } = useResource(loadSetup);
+  const [days, setDays] = useState<Range>(7);
+  const load = useCallback(
+    async (signal: AbortSignal) => {
+      const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
+      const [stats, recent] = await Promise.all([
+        api<OverviewDto>(overviewPath(days, timeZone), { signal }),
+        api<Page<DeliverySummaryDto>>(`/deliveries?limit=${RECENT}`, { signal }),
+      ]);
+      return { stats, recent: recent.items };
+    },
+    [days]
+  );
+  const { data, error, reload, settled } = useResource(load);
+  // The load being waited for after a press of Refresh
+  const [asked, setAsked] = useState<number>();
+
+  const fresh = data && !data.stats.hasDeliveries;
+  // Old figures stay on screen, faded, until the chosen range arrives
+  const stale = data && data.stats.range.days !== days;
+
+  function refresh() {
+    setAsked(settled);
+    reload();
+  }
 
   return (
     <>
-      <PageHeader title="Overview" description="Get your first webhook delivered." />
-      {error && <ErrorMessage onRetry={reload}>{error}</ErrorMessage>}
-      {!data && !error && <Loading />}
-      {data && (
-        <ol className="space-y-4">
-          <Step
-            done={data.activeEndpoints > 0}
-            title="Add an endpoint"
-            detail={`${data.activeEndpoints} active`}
-            href="/endpoints"
-            link="Manage endpoints"
-          >
-            Choose the URL that receives webhooks and the event types it subscribes to.
-          </Step>
-          <Step
-            done={data.hasEvents}
-            title="Send a test delivery"
-            detail={data.hasEvents ? "Events received" : "No events yet"}
-            href={data.hasEvents ? "/events" : "/endpoints"}
-            link={data.hasEvents ? "View events" : "Send a test from an endpoint"}
-          >
-            Check that your receiver gets the request and verifies its signature.
-          </Step>
-          <Step
-            done={data.activeKeys > 0}
-            title="Create an API key"
-            detail={`${data.activeKeys} active`}
-            href="/settings"
-            link="Manage API keys"
-          >
-            Your application uses it to send events.
-          </Step>
-        </ol>
-      )}
-      <p className="mt-8 text-sm text-slate-500">
-        Statistics and charts aren&apos;t in the dashboard yet.
-      </p>
+      <PageHeader
+        title="Overview"
+        description={
+          fresh
+            ? "Get your first webhook delivered."
+            : "How your webhooks are being delivered."
+        }
+        action={
+          <Button variant="secondary" onClick={refresh} busy={asked === settled}>
+            <RefreshCw size={15} aria-hidden />
+            Refresh
+          </Button>
+        }
+      />
+
+      <div className="space-y-6">
+        {error && <ErrorMessage onRetry={refresh}>{error}</ErrorMessage>}
+        {!data && !error && <Loading />}
+        {fresh && <SetupChecklist />}
+        {data && !fresh && (
+          <>
+            <div role="group" aria-label="Time range" className="flex flex-wrap items-center gap-2">
+              {RANGES.map((range) => (
+                <button
+                  key={range}
+                  type="button"
+                  aria-pressed={days === range}
+                  onClick={() => setDays(range)}
+                  className="rounded-lg border border-white/12 px-3 py-1.5 text-sm text-slate-400 hover:bg-white/5 aria-pressed:border-violet-400/60 aria-pressed:bg-violet-400/10 aria-pressed:text-slate-100"
+                >
+                  Last {range} days
+                </button>
+              ))}
+              <p className="text-xs text-slate-500 sm:ml-2">
+                Events received in this period, including today
+              </p>
+            </div>
+
+            <div
+              aria-busy={stale || undefined}
+              className={`space-y-6 transition-opacity ${stale ? "opacity-60" : ""}`}
+            >
+              <Statistics stats={data.stats} />
+            </div>
+
+            <Section
+              title="Recent deliveries"
+              note="The latest, whatever the period"
+              action={
+                <Link href="/deliveries" className="text-sm text-violet-300 hover:underline">
+                  View all
+                </Link>
+              }
+            >
+              <Card>
+                <ul aria-label="Recent deliveries" className="divide-y divide-white/6">
+                  {data.recent.map((delivery) => (
+                    <DeliveryRow key={delivery.id} delivery={delivery} />
+                  ))}
+                </ul>
+              </Card>
+            </Section>
+          </>
+        )}
+      </div>
     </>
   );
 }
 
-function Step({
-  done,
-  title,
-  detail,
+function Statistics({ stats }: { stats: OverviewDto }) {
+  const { range, totals, response, volume, endpoints } = stats;
+  const finished = totals.succeeded + totals.failed;
+  const missed = response.unansweredAttempts;
+
+  return (
+    <>
+      <dl className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <Stat
+          label="Total deliveries"
+          value={formatCount(totals.total)}
+          href={deliveriesLink(range)}
+        >
+          {formatCount(totals.inProgress)} still in progress
+        </Stat>
+        <Stat label="Success rate" value={formatRate(totals.successRate)}>
+          {finished
+            ? `${formatCount(totals.succeeded)} of ${formatCount(finished)} finished deliveries`
+            : "No delivery has finished"}
+        </Stat>
+        <Stat
+          label="Failed deliveries"
+          value={formatCount(totals.failed)}
+          href={deliveriesLink(range, { status: "FAILED" })}
+        >
+          Gave up after all attempts
+        </Stat>
+        <Stat label="Average response time" value={formatDuration(response.averageMs)}>
+          {formatCount(response.answeredAttempts)} answered{" "}
+          {response.answeredAttempts === 1 ? "attempt" : "attempts"}
+          {missed > 0 && (
+            <span className="mt-1 block text-amber-300">
+              {formatCount(missed)} {missed === 1 ? "attempt" : "attempts"} got no response
+            </span>
+          )}
+        </Stat>
+      </dl>
+
+      <Section title="Delivery volume" note={`Per day, ${range.timeZone} time`}>
+        <Card className="p-5">
+          {totals.total ? (
+            <VolumeChart volume={volume} />
+          ) : (
+            <p className="py-8 text-center text-sm text-slate-400">
+              No deliveries in the last {range.days} days.
+            </p>
+          )}
+        </Card>
+      </Section>
+
+      <Section title="Endpoint health">
+        <Card>
+          {endpoints.length ? (
+            <ul aria-label="Endpoint health" className="divide-y divide-white/6">
+              {endpoints.map((endpoint) => (
+                <li key={endpoint.id}>
+                  <Link
+                    href={deliveriesLink(range, { endpointId: endpoint.id })}
+                    className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-4 hover:bg-white/3"
+                  >
+                    <span className="w-full min-w-0 text-sm font-medium break-all sm:w-auto sm:flex-1">
+                      {endpoint.name}
+                    </span>
+                    <HealthBadge health={endpoint.health} />
+                    <span className="text-sm text-slate-400">
+                      {formatCount(endpoint.succeeded)} succeeded · {formatCount(endpoint.failed)}{" "}
+                      failed · {formatCount(endpoint.inProgress)} in progress
+                    </span>
+                    <span className="text-sm text-slate-500">
+                      {endpoint.averageResponseMs === null
+                        ? "No response time"
+                        : `${formatDuration(endpoint.averageResponseMs)} average`}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="px-5 py-8 text-center text-sm text-slate-400">
+              You have no endpoints.{" "}
+              <Link href="/endpoints" className="text-violet-300 hover:underline">
+                Add one
+              </Link>
+              .
+            </p>
+          )}
+        </Card>
+        <p className="mt-2 text-xs text-slate-500">
+          Of finished deliveries, healthy means 95% or more succeeded, degraded 50% or more, and
+          failing less than that.
+        </p>
+      </Section>
+    </>
+  );
+}
+
+function Stat({
+  label,
+  value,
   href,
-  link,
   children,
 }: {
-  done: boolean;
-  title: string;
-  detail: string;
-  href: string;
-  link: string;
-  children: React.ReactNode;
+  label: string;
+  value: string;
+  /** Where the deliveries behind the number are listed */
+  href?: string;
+  children: ReactNode;
 }) {
-  const Icon = done ? CheckCircle2 : Circle;
   return (
-    <li>
-      <Card className="flex gap-4 p-5">
-        <Icon
-          size={22}
-          aria-label={done ? "Done" : "To do"}
-          role="img"
-          className={`mt-0.5 shrink-0 ${done ? "text-emerald-400" : "text-slate-600"}`}
-        />
-        <div>
-          <h2 className="font-semibold">{title}</h2>
-          <p className="mt-1 text-sm text-slate-400">{children}</p>
-          <p className="mt-3 text-sm">
-            <span className="text-slate-500">{detail} · </span>
-            <Link href={href} className="font-medium text-violet-300 hover:underline">
-              {link}
-            </Link>
-          </p>
-        </div>
-      </Card>
-    </li>
+    <Card className="p-5">
+      <dt className="text-sm text-slate-400">{label}</dt>
+      <dd className="mt-2 text-3xl font-semibold">
+        {href ? (
+          <Link
+            href={href}
+            aria-label={`${label}: ${value}. View these deliveries`}
+            className="underline decoration-violet-400/50 decoration-2 underline-offset-4 hover:text-violet-200"
+          >
+            {value}
+          </Link>
+        ) : (
+          value
+        )}
+      </dd>
+      <dd className="mt-2 text-xs text-slate-500">{children}</dd>
+    </Card>
+  );
+}
+
+const healthIcons = {
+  HEALTHY: CircleCheck,
+  DEGRADED: TriangleAlert,
+  FAILING: CircleX,
+  NO_DATA: CircleDashed,
+  PAUSED: CirclePause,
+} satisfies Record<EndpointHealth, unknown>;
+
+/** An icon and a word, so the state never rests on colour alone. */
+function HealthBadge({ health }: { health: EndpointHealth }) {
+  const Icon = healthIcons[health];
+  return (
+    <Badge tone={healthMeta[health].tone}>
+      <Icon size={13} className="mr-1.5 self-center" aria-hidden />
+      {healthMeta[health].label}
+    </Badge>
+  );
+}
+
+function Section({
+  title,
+  note,
+  action,
+  children,
+}: {
+  title: string;
+  note?: string;
+  action?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <section aria-label={title}>
+      <div className="mb-3 flex flex-wrap items-baseline gap-x-3">
+        <h2 className="font-semibold">{title}</h2>
+        {note && <p className="text-xs text-slate-500">{note}</p>}
+        {action && <div className="ml-auto">{action}</div>}
+      </div>
+      {children}
+    </section>
   );
 }

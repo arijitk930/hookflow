@@ -22,8 +22,9 @@ calling internal addresses, and show what happened. HookFlow handles those parts
 - **Events:** authenticated ingestion with idempotency keys and a size limit.
 - **Delivery:** background workers, HMAC signatures, retries with backoff, recovery
   of missed work, manual retry.
-- **Dashboard:** setup checklist, endpoints, events, a filterable delivery log with
-  attempt history, API keys.
+- **Dashboard:** an overview with success rate, response time, daily volume and
+  endpoint health; endpoints, events, a filterable delivery log with attempt history,
+  API keys. New accounts see a setup checklist.
 
 ## Architecture
 
@@ -278,11 +279,29 @@ All routes are under `/api/v1`. Errors have the shape
 | `GET /events`, `GET /events/:id` | Session |
 | `GET /deliveries`, `GET /deliveries/:id` | Session |
 | `GET /deliveries/:id/attempts`, `POST /deliveries/:id/retry` | Session |
+| `GET /analytics/overview` | Session |
 | `GET /health` | None |
 
 `GET /events` accepts `type`, `from`, `to`, `limit` (1–100) and `cursor`.
 `GET /deliveries` also accepts `status` and `endpointId`. `from` and `to` are ISO-8601
 times and refer to when the event was received.
+
+`GET /analytics/overview` accepts `days` (`7` or `30`) and `timeZone` (such as
+`Asia/Kolkata`; default `UTC`).
+
+### Overview figures
+
+The figures are counted from the database on each request and cover events received
+on those days, including today, the same rule as the delivery log.
+
+| Figure | Definition |
+|---|---|
+| Success rate | Succeeded ÷ finished (succeeded or failed), rounded down |
+| Average response time | Attempts that got an HTTP response; timeouts and connection failures are counted separately |
+| Endpoint health | Success rate of at least 95% is healthy, at least 50% degraded, otherwise failing; paused and no data are shown as such |
+
+Test deliveries are included. Deleted endpoints count in the totals but are not listed
+under endpoint health.
 
 ## Security
 
@@ -339,8 +358,9 @@ pnpm lint
 pnpm build
 ```
 
-The suite has 352 tests covering authentication, access isolation, idempotency, URL
-safety, signatures, retry rules, concurrency, recovery, manual retry, delivery listing and response masking.
+The suite has 395 tests covering authentication, access isolation, idempotency, URL
+safety, signatures, retry rules, concurrency, recovery, manual retry, delivery listing,
+response masking and overview figures.
 
 - Two tests need real Neon object storage. With a local database and placeholder
   storage values, those 2 fail and the rest are expected to pass.
@@ -376,7 +396,6 @@ change, and it is not ready for production use.
 
 Planned next:
 
-- [ ] Overview analytics: success rate, response times, volume chart, endpoint health
 - [ ] OpenAPI documentation
 - [ ] Database seed data and root database scripts
 - [ ] Production build fix, continuous integration and deployment

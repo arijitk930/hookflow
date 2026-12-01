@@ -190,13 +190,50 @@ export interface RetryDeliveryResponse {
 
 // ─── Analytics ───────────────────────────────────────────────────────────────
 
-export interface OverviewStats {
-  totalDeliveries: number;
-  successCount: number;
-  failedCount: number;
-  retryingCount: number;
-  successRate: number; // 0–100
-  avgDurationMs: number | null;
+/** Deliveries by how far they have got */
+export interface DeliveryCounts {
+  succeeded: number;
+  failed: number;
+  /** Pending, sending or waiting to retry */
+  inProgress: number;
+}
+
+/** The first three come from the success rate of finished deliveries */
+export type EndpointHealth = "HEALTHY" | "DEGRADED" | "FAILING" | "NO_DATA" | "PAUSED";
+
+export interface EndpointStatsDto extends DeliveryCounts {
+  id: string;
+  name: string;
+  health: EndpointHealth;
+  /** Over attempts that got a response; null if none did */
+  averageResponseMs: number | null;
+}
+
+/**
+ * Shape returned by GET /api/v1/analytics/overview. Everything except
+ * `hasDeliveries` covers the events received during `range`.
+ */
+export interface OverviewDto {
+  /** Local days in `timeZone`, YYYY-MM-DD, both included */
+  range: { days: number; timeZone: string; from: string; to: string };
+  /** Whether the account has ever had a delivery */
+  hasDeliveries: boolean;
+  totals: DeliveryCounts & {
+    total: number;
+    /** 0-100, of finished deliveries, rounded down; null when none has finished */
+    successRate: number | null;
+  };
+  response: {
+    /** Over attempts that got a response; null if none did */
+    averageMs: number | null;
+    answeredAttempts: number;
+    /** Timed out or never connected, so not part of the average */
+    unansweredAttempts: number;
+  };
+  /** One entry for every day of the range, oldest first */
+  volume: (DeliveryCounts & { date: string })[];
+  /** Endpoints that have not been deleted */
+  endpoints: EndpointStatsDto[];
 }
 
 // ─── BullMQ job payloads (shared between API and worker) ─────────────────────

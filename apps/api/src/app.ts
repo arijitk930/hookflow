@@ -5,6 +5,7 @@ import helmet from "helmet";
 import { config } from "./config.js";
 import { healthRouter } from "./routes/health.js";
 import { createAuthRouter } from "./routes/auth.js";
+import { analyticsRouter } from "./routes/analytics.js";
 import { apiKeysRouter } from "./routes/apiKeys.js";
 import { createEndpointsRouter } from "./routes/endpoints.js";
 import { createEventsRouter } from "./routes/events.js";
@@ -114,6 +115,8 @@ export function createApp(options: AppOptions = {}): Express {
       }),
     })
   );
+
+  app.use("/api/v1/analytics", analyticsRouter);
 
   // 404 & Error handlers
   app.use(notFoundHandler);

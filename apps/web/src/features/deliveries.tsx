@@ -14,11 +14,9 @@ import {
   parseDeliveryFilters,
   type DeliveryFilters,
 } from "@/lib/delivery-filters";
-import { formatPreciseTime } from "@/lib/format";
 import { usePagedList } from "@/lib/use-paged-list";
 import { useResource } from "@/lib/use-resource";
 import {
-  Badge,
   Button,
   Card,
   EmptyState,
@@ -29,6 +27,7 @@ import {
   PageHeader,
   SelectField,
 } from "@/components/ui";
+import { DeliveryRow } from "./delivery-row";
 
 export function Deliveries() {
   // Bumped to reload from the first page
@@ -205,31 +204,7 @@ function DeliveryList({ query }: { query: string }) {
       <Card>
         <ul aria-label="Deliveries" className="divide-y divide-white/6">
           {items.map((delivery) => (
-            <li key={delivery.id}>
-              <Link
-                href={`/deliveries/${delivery.id}`}
-                className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-4 hover:bg-white/3"
-              >
-                {/* Its own line on a phone, so names aren't squeezed into fragments */}
-                <span className="w-full min-w-0 sm:w-auto sm:flex-1">
-                  <span className="block font-mono text-sm break-all">{delivery.eventType}</span>
-                  <span className="mt-1 block text-xs break-all text-slate-500">
-                    to {delivery.endpointName}
-                    {delivery.endpointDeleted && " (deleted)"}
-                  </span>
-                </span>
-                <Badge tone={statusMeta[delivery.status].tone}>
-                  {statusMeta[delivery.status].label}
-                </Badge>
-                <span className="text-sm text-slate-400">
-                  {delivery.attemptCount} of {delivery.maxAttempts} attempts
-                </span>
-                <span className="w-20 font-mono text-xs text-slate-300">
-                  {delivery.lastStatusCode !== null && `HTTP ${delivery.lastStatusCode}`}
-                </span>
-                <span className="text-sm text-slate-500">{formatPreciseTime(delivery.createdAt)}</span>
-              </Link>
-            </li>
+            <DeliveryRow key={delivery.id} delivery={delivery} />
           ))}
         </ul>
       </Card>
