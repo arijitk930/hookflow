@@ -8,6 +8,14 @@ import { Redis } from "ioredis";
 
 export { withTimeout } from "./withTimeout.js";
 
+/**
+ * Attempts in one round. A new delivery gets one round; each manual retry adds
+ * another. Matches the database default for `maxAttempts`.
+ */
+export const ATTEMPTS_PER_ROUND = 5;
+/** No delivery is ever attempted more often than this. */
+export const MAX_TOTAL_ATTEMPTS = 30;
+
 export const DELIVERY_QUEUE = "deliveries";
 /** Namespaces our keys in Redis. Tests use a different one. */
 export const DEFAULT_QUEUE_PREFIX = "hookflow";

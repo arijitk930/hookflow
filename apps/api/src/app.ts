@@ -8,7 +8,7 @@ import { createAuthRouter } from "./routes/auth.js";
 import { apiKeysRouter } from "./routes/apiKeys.js";
 import { createEndpointsRouter } from "./routes/endpoints.js";
 import { createEventsRouter } from "./routes/events.js";
-import { deliveriesRouter } from "./routes/deliveries.js";
+import { createDeliveriesRouter } from "./routes/deliveries.js";
 import { createRateLimiter } from "./middleware/rateLimiter.js";
 import type { Resolver } from "@hookflow/security";
 import { enqueueDeliveries } from "./queue.js";
@@ -19,6 +19,7 @@ import { notFoundHandler } from "./middleware/notFound.js";
 import { errorHandler } from "./middleware/errorHandler.js";
 
 const TEST_DELIVERIES_PER_MINUTE = 20;
+const MANUAL_RETRIES_PER_MINUTE = 20;
 
 export interface AppOptions {
   /** Override AUTH_RATE_LIMIT_MAX (used by tests). */
@@ -29,6 +30,8 @@ export interface AppOptions {
   ingestAuthFailureLimit?: number;
   /** Override the test-delivery limit (used by tests). */
   testDeliveryLimit?: number;
+  /** Override the manual-retry limit (used by tests). */
+  manualRetryLimit?: number;
   /** Override DNS resolution for endpoint URL checks (used by tests). */
   resolveHost?: Resolver;
   /** Override how deliveries are queued (used by tests). */
@@ -99,7 +102,18 @@ export function createApp(options: AppOptions = {}): Express {
       }),
     })
   );
-  app.use("/api/v1/deliveries", deliveriesRouter);
+  app.use(
+    "/api/v1/deliveries",
+    createDeliveriesRouter({
+      enqueueDeliveries: enqueue,
+      retryLimiter: createRateLimiter({
+        windowMs: 60 * 1000,
+        limit: options.manualRetryLimit ?? MANUAL_RETRIES_PER_MINUTE,
+        // The router has already required a session
+        keyGenerator: (req) => req.user!.id,
+      }),
+    })
+  );
 
   // 404 & Error handlers
   app.use(notFoundHandler);

@@ -3,6 +3,7 @@
  * clock or randomness of their own, so every case can be tested exactly.
  */
 import type { DeliveryOutcome } from "@hookflow/db";
+import { ATTEMPTS_PER_ROUND } from "@hookflow/queue";
 import type { SendResult } from "./send.js";
 
 /** Wait after attempt 1, 2, 3, and 4 or later. */
@@ -34,6 +35,14 @@ export function retryDelayMs(attemptNumber: number, random: number, retryAfterMs
   return Math.max(jittered, retryAfterMs);
 }
 
+/**
+ * Where an attempt falls within its round, so backoff starts again after a manual
+ * retry: attempt 6 of 10 waits as long as attempt 1 of 5 did.
+ */
+function positionInRound(attemptNumber: number, maxAttempts: number): number {
+  return Math.max(1, attemptNumber - (maxAttempts - ATTEMPTS_PER_ROUND));
+}
+
 export type Decision = {
   outcome: DeliveryOutcome;
   statusCode: number | null;
@@ -62,7 +71,10 @@ export function classifyInterrupted(
   return {
     ...attempt,
     status: "RETRYING",
-    delayMs: retryDelayMs(context.attemptNumber, context.random),
+    delayMs: retryDelayMs(
+      positionInRound(context.attemptNumber, context.maxAttempts),
+      context.random
+    ),
   };
 }
 
@@ -112,6 +124,10 @@ export function classify(result: SendResult, context: ClassifyContext): Decision
     status: "RETRYING",
     statusCode,
     error,
-    delayMs: retryDelayMs(context.attemptNumber, context.random, retryAfterMs),
+    delayMs: retryDelayMs(
+      positionInRound(context.attemptNumber, context.maxAttempts),
+      context.random,
+      retryAfterMs
+    ),
   };
 }

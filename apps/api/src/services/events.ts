@@ -10,6 +10,7 @@ import type {
 } from "@hookflow/shared";
 import { withTimeout } from "@hookflow/queue";
 import { AppError } from "../middleware/errorHandler.js";
+import { retryBlockedReason } from "./retryRules.js";
 
 /** Longest an ingestion request waits for the queue. */
 export const ENQUEUE_TIMEOUT_MS = 1000;
@@ -210,7 +211,7 @@ export async function getEvent(userId: string, id: string): Promise<EventDetailD
       deliveries: {
         orderBy: { createdAt: "asc" },
         // History includes soft-deleted endpoints, flagged as such
-        include: { endpoint: { select: { name: true, deletedAt: true } } },
+        include: { endpoint: { select: { name: true, isActive: true, deletedAt: true } } },
       },
     },
   });
@@ -233,6 +234,7 @@ export async function getEvent(userId: string, id: string): Promise<EventDetailD
       nextAttemptAt: d.nextAttemptAt?.toISOString() ?? null,
       lastStatusCode: d.lastStatusCode,
       lastError: d.lastError,
+      retryBlockedReason: d.status === "FAILED" ? retryBlockedReason(d) : null,
       createdAt: d.createdAt.toISOString(),
     })),
   };

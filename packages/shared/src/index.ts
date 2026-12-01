@@ -137,6 +137,8 @@ export interface EventDeliveryDto {
   nextAttemptAt: string | null;
   lastStatusCode: number | null;
   lastError: string | null;
+  /** Why a failed delivery can't be retried; null if it can, or hasn't failed. */
+  retryBlockedReason: string | null;
   createdAt: string;
 }
 
@@ -154,6 +156,13 @@ export interface Page<T> {
 export interface TestDeliveryResponse {
   eventId: string;
   deliveryId: string;
+}
+
+/** Shape returned (202) by POST /api/v1/deliveries/:id/retry */
+export interface RetryDeliveryResponse {
+  deliveryId: string;
+  /** The first attempt of the new round. */
+  attemptNumber: number;
 }
 
 // ─── Analytics ───────────────────────────────────────────────────────────────

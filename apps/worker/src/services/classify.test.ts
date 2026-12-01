@@ -132,3 +132,27 @@ describe("classifyInterrupted", () => {
     );
   });
 });
+
+describe("backoff after a manual retry", () => {
+  const failed: SendResult = { kind: "timeout", durationMs: 1 };
+  const delayFor = (attemptNumber: number, maxAttempts: number) => {
+    const decision = classify(failed, { attemptNumber, maxAttempts, timeoutMs: 1, random: 0.5, now });
+    return decision.status === "RETRYING" ? decision.delayMs : decision.status;
+  };
+
+  it("starts the schedule again in each new round", () => {
+    expect([6, 7, 8, 9, 10].map((n) => delayFor(n, 10))).toEqual([
+      5_000, 30_000, 120_000, 600_000, "FAILED",
+    ]);
+  });
+
+  it("counts from where a round that ended early left off", () => {
+    expect(delayFor(3, 7)).toBe(5_000);
+  });
+
+  it("applies to interrupted attempts too", () => {
+    expect(classifyInterrupted({ attemptNumber: 6, maxAttempts: 10, random: 0.5 })).toMatchObject({
+      delayMs: 5_000,
+    });
+  });
+});

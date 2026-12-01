@@ -16,7 +16,12 @@ const log = createLogger({ service: "recovery-test", level: "silent" });
 const fixtures = createFixtures();
 const producer = createDeliveryProducer({ redisUrl: config.REDIS_URL, prefix });
 
-const ago = (ms: number) => new Date(Date.now() - ms);
+/**
+ * The sweep's idea of "now" in these tests: a day ahead. A development worker
+ * sharing the database sees such rows as not yet due, and leaves them alone.
+ */
+const NOW = new Date(Date.now() + 86_400_000);
+const ago = (ms: number) => new Date(NOW.getTime() - ms);
 const read = (id: string) =>
   prisma.delivery.findUniqueOrThrow({
     where: { id },
@@ -31,15 +36,16 @@ const overdue = (state: DeliveryState = {}) =>
 /** A sweep limited to these rows: other test files share the database. */
 function sweep(rows: { id: string }[], overrides: Partial<RecoveryOptions> = {}) {
   const enqueue = vi.fn(async (_refs: DeliveryRef[]) => {});
-  const recover = createRecovery({
+  const run = createRecovery({
     enqueue,
     log,
     random: () => 0.5, // no jitter
     scope: { id: { in: rows.map((r) => r.id) } },
     ...overrides,
   });
+  const recover = () => run(NOW);
   const queued = () => enqueue.mock.calls.flatMap(([refs]) => refs);
-  return { recover, enqueue, queued };
+  return { run, recover, enqueue, queued };
 }
 
 afterEach(async () => {
@@ -142,7 +148,7 @@ describe("overdue deliveries", () => {
     const retrying = await overdue({ status: "RETRYING", attemptCount: 2 });
     const others = [
       await overdue({ nextAttemptAt: ago(10_000) }), // not late enough
-      await overdue({ nextAttemptAt: new Date(Date.now() + 60_000) }),
+      await overdue({ nextAttemptAt: new Date(NOW.getTime() + 60_000) }),
       await overdue({ status: "SUCCEEDED" }),
       await overdue({ status: "FAILED" }),
     ];
@@ -248,7 +254,8 @@ describe("maintenance schedule", () => {
   });
 
   it("gets a stranded delivery processed", async () => {
-    const row = await overdue();
+    // Really overdue: this one goes through the worker, which uses the real clock
+    const row = await fixtures.delivery({ nextAttemptAt: new Date(Date.now() - 60_000) });
     const seen: string[] = [];
     const worker = createDeliveryWorker({
       redisUrl: config.REDIS_URL,
@@ -258,9 +265,9 @@ describe("maintenance schedule", () => {
       log,
     });
     await producer.ready();
-    const { recover } = sweep([row], { enqueue: (refs) => producer.enqueue(refs) });
+    const { run } = sweep([row], { enqueue: (refs) => producer.enqueue(refs) });
 
-    start(recover);
+    start(() => run());
 
     try {
       await expect.poll(() => seen, { timeout: 20_000 }).toContain(row.id);

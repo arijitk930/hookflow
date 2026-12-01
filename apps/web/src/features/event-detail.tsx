@@ -1,14 +1,14 @@
 "use client";
 
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, RotateCcw } from "lucide-react";
 import type { DeliveryAttemptDto, EventDeliveryDto, EventDetailDto } from "@hookflow/shared";
-import { api } from "@/lib/api";
+import { api, errorMessage } from "@/lib/api";
 import { isOverdue, outcomeLabel, pollDelay, statusMeta } from "@/lib/delivery";
 import { formatPreciseTime } from "@/lib/format";
 import { useResource } from "@/lib/use-resource";
-import { Badge, Card, ErrorMessage, Loading } from "@/components/ui";
+import { Badge, Button, Card, ErrorMessage, Loading } from "@/components/ui";
 
 export function EventDetail({ id }: { id: string }) {
   const load = useCallback(
@@ -64,7 +64,7 @@ export function EventDetail({ id }: { id: string }) {
           </Card>
         )}
         {event.deliveries.map((delivery) => (
-          <Delivery key={delivery.id} delivery={delivery} loadedAt={loadedAt} />
+          <Delivery key={delivery.id} delivery={delivery} loadedAt={loadedAt} onRetried={reload} />
         ))}
 
         <h2 className="pt-2 font-semibold">Payload</h2>
@@ -78,7 +78,15 @@ export function EventDetail({ id }: { id: string }) {
   );
 }
 
-function Delivery({ delivery, loadedAt }: { delivery: EventDeliveryDto; loadedAt: number }) {
+function Delivery({
+  delivery,
+  loadedAt,
+  onRetried,
+}: {
+  delivery: EventDeliveryDto;
+  loadedAt: number;
+  onRetried: () => void;
+}) {
   const status = statusMeta[delivery.status];
   const headingId = `delivery-${delivery.id}`;
 
@@ -113,11 +121,65 @@ function Delivery({ delivery, loadedAt }: { delivery: EventDeliveryDto; loadedAt
           </p>
         )}
 
+        {delivery.status === "FAILED" && <Retry delivery={delivery} onRetried={onRetried} />}
+
         {delivery.attemptCount > 0 && (
           <Attempts deliveryId={delivery.id} count={delivery.attemptCount} />
         )}
       </article>
     </Card>
+  );
+}
+
+function Retry({ delivery, onRetried }: { delivery: EventDeliveryDto; onRetried: () => void }) {
+  const [sending, setSending] = useState(false);
+  // The data that was retried: the button stays busy until newer data arrives
+  const [retried, setRetried] = useState<EventDeliveryDto>();
+  const [error, setError] = useState<string>();
+  const blocked = delivery.retryBlockedReason;
+  const reasonId = `retry-reason-${delivery.id}`;
+
+  async function retry() {
+    setSending(true);
+    setError(undefined);
+    try {
+      await api(`/deliveries/${delivery.id}/retry`, { method: "POST" });
+      setRetried(delivery);
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setSending(false);
+      // Also after a refusal: it usually means this screen is out of date
+      onRetried();
+    }
+  }
+
+  return (
+    <div className="mt-3">
+      <div className="flex flex-wrap items-center gap-3">
+        <Button
+          variant="secondary"
+          onClick={retry}
+          busy={sending || retried === delivery}
+          disabled={blocked !== null}
+          aria-describedby={blocked ? reasonId : undefined}
+        >
+          <RotateCcw size={15} aria-hidden />
+          Retry
+        </Button>
+        {blocked && (
+          <p id={reasonId} className="text-sm text-slate-400">
+            {blocked}
+          </p>
+        )}
+      </div>
+      {/* Not repeated once the refreshed data shows the same reason */}
+      {error && error !== blocked && (
+        <div className="mt-3">
+          <ErrorMessage>{error}</ErrorMessage>
+        </div>
+      )}
+    </div>
   );
 }
 
