@@ -1,10 +1,16 @@
 /** Delivers one claimed webhook: load, sign, send, record, schedule a retry. */
 import { prisma } from "@hookflow/db";
 import type { DeliveryRef } from "@hookflow/queue";
-import { decryptSecret, signPayload, WEBHOOK_HEADERS } from "@hookflow/security";
+import {
+  decryptSecret,
+  redactResponseBody,
+  signPayload,
+  urlSecrets,
+  WEBHOOK_HEADERS,
+} from "@hookflow/security";
 import { classify } from "../services/classify.js";
 import { failWithoutAttempt, recordAttempt } from "../services/record.js";
-import { cleanResponseBody, sendWebhook, type SendOptions } from "../services/send.js";
+import { sendWebhook, type SendOptions } from "../services/send.js";
 import type { Deliver } from "./delivery.js";
 
 export interface WebhookDeliverOptions {
@@ -79,7 +85,14 @@ export function createWebhookDeliver(options: WebhookDeliverOptions): Deliver {
       startedAt,
       completedAt,
       durationMs: result.durationMs,
-      responseBody: result.kind === "response" ? cleanResponseBody(result.body, [secret]) : null,
+      // Cleaned before it is saved, so a leaked credential never reaches the database
+      responseBody:
+        result.kind === "response"
+          ? redactResponseBody(result.body, {
+              maxBytes: send.maxResponseBytes,
+              secrets: [secret, ...urlSecrets(endpoint.url)],
+            })
+          : null,
     });
     if (!saved) {
       log.warn({ attemptNumber }, "claim lost, attempt result discarded");

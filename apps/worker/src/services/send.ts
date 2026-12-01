@@ -8,7 +8,13 @@
 import http, { type IncomingMessage } from "node:http";
 import https from "node:https";
 import type { LookupFunction } from "node:net";
-import { assertSafeUrl, UnsafeUrlError, type SafeUrl, type UrlPolicy } from "@hookflow/security";
+import {
+  assertSafeUrl,
+  REDACTION_LOOKAHEAD_BYTES,
+  UnsafeUrlError,
+  type SafeUrl,
+  type UrlPolicy,
+} from "@hookflow/security";
 
 export interface SendRequest {
   url: string;
@@ -21,6 +27,7 @@ export interface SendOptions {
   policy: UrlPolicy;
   /** Deadline for the whole attempt, including DNS. */
   timeoutMs: number;
+  /** The most of a response that may be stored. */
   maxResponseBytes: number;
 }
 
@@ -28,6 +35,7 @@ export type SendResult = { durationMs: number } & (
   | {
       kind: "response";
       statusCode: number;
+      /** Raw and slightly longer than the storage limit: redact before saving. */
       body: string;
       truncated: boolean;
       retryAfter?: string;
@@ -65,7 +73,7 @@ function beforeDeadline<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
 function post(
   target: SafeUrl,
   request: SendRequest,
-  maxResponseBytes: number,
+  captureBytes: number,
   signal: AbortSignal
 ): Promise<Outcome> {
   const transport = target.url.protocol === "https:" ? https : http;
@@ -107,7 +115,7 @@ function post(
     outgoing.on("response", (incoming) => {
       response = incoming;
       incoming.on("data", (chunk: Buffer) => {
-        const room = maxResponseBytes - size;
+        const room = captureBytes - size;
         chunks.push(chunk.subarray(0, room));
         size += Math.min(chunk.length, room);
         if (chunk.length > room) {
@@ -143,15 +151,6 @@ export async function sendWebhook(request: SendRequest, options: SendOptions): P
     return done({ kind, message: err.message });
   }
 
-  return done(await post(target, request, options.maxResponseBytes, signal));
-}
-
-/** Makes receiver output safe to store. */
-export function cleanResponseBody(body: string, secrets: string[] = []): string {
-  // PostgreSQL text columns reject NUL
-  let clean = body.replaceAll("\u0000", "");
-  for (const secret of secrets) {
-    if (secret) clean = clean.replaceAll(secret, "[redacted]");
-  }
-  return clean;
+  const captureBytes = options.maxResponseBytes + REDACTION_LOOKAHEAD_BYTES;
+  return done(await post(target, request, captureBytes, signal));
 }

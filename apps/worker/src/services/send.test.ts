@@ -1,8 +1,13 @@
 import http, { type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { describe, it, expect, afterAll, beforeAll, beforeEach, vi } from "vitest";
-import { signPayload, verifySignature, WEBHOOK_HEADERS } from "@hookflow/security";
-import { cleanResponseBody, sendWebhook, type SendOptions } from "./send.js";
+import {
+  REDACTION_LOOKAHEAD_BYTES,
+  signPayload,
+  verifySignature,
+  WEBHOOK_HEADERS,
+} from "@hookflow/security";
+import { sendWebhook, type SendOptions } from "./send.js";
 
 interface Hit {
   path: string;
@@ -171,7 +176,9 @@ describe("sendWebhook", () => {
     const result = await sendWebhook(request(), options());
 
     expect(result).toMatchObject({ kind: "response", statusCode: 200, truncated: true });
-    expect(result.kind === "response" && result.body).toBe("x".repeat(1000));
+    expect(result.kind === "response" && result.body).toBe(
+      "x".repeat(1000 + REDACTION_LOOKAHEAD_BYTES)
+    );
   });
 
   it("times out when no response arrives", async () => {
@@ -203,13 +210,5 @@ describe("sendWebhook", () => {
 
     expect(result).toMatchObject({ kind: "response", statusCode: 200, truncated: true });
     expect(result.durationMs).toBeLessThan(2000);
-  });
-});
-
-describe("cleanResponseBody", () => {
-  it("removes NUL characters and masks secrets", () => {
-    expect(cleanResponseBody("a\u0000b whsec_1 whsec_1", ["whsec_1", ""])).toBe(
-      "ab [redacted] [redacted]"
-    );
   });
 });

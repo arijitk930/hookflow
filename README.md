@@ -295,7 +295,25 @@ times and refer to when the event was received.
 | Access control | Dashboard reads and writes are scoped to the signed-in user |
 | Browser requests | CORS limited to the dashboard, plus an Origin check on state changes |
 | Abuse limits | Rate limits on sign-in, ingestion, rejected keys, tests and retries; caps of 10 active keys and 50 endpoints |
+| Stored responses | Credentials are masked before a receiver's response is saved (see below) |
 | Logs | Sensitive fields redacted; destination URLs are not logged by the worker |
+
+### Masking stored responses
+
+A receiver's reply is untrusted text that may echo credentials. Before saving it, the
+worker masks:
+
+- the endpoint's signing secret and long query values from its URL;
+- private keys, JSON Web Tokens, `Bearer` and `Basic` credentials, keys with common
+  prefixes, and passwords inside connection addresses;
+- values of fields, parameters and header lines whose name ends in `password`,
+  `secret`, `token`, `api_key`, `authorization` or `cookie`.
+
+A secret that crosses the size limit is masked too. Pattern matching **cannot catch
+everything**: encoded secrets and unlabelled random values are stored as received, and
+personal data is not masked. Some harmless values in fields with these names are masked.
+Responses saved by earlier versions are not rewritten. Event payloads are stored and
+shown as you sent them.
 
 ### Server-side request forgery (SSRF)
 
@@ -321,8 +339,8 @@ pnpm lint
 pnpm build
 ```
 
-The suite has 302 tests covering authentication, access isolation, idempotency, URL
-safety, signatures, retry rules, concurrency, recovery, manual retry and delivery listing.
+The suite has 352 tests covering authentication, access isolation, idempotency, URL
+safety, signatures, retry rules, concurrency, recovery, manual retry, delivery listing and response masking.
 
 - Two tests need real Neon object storage. With a local database and placeholder
   storage values, those 2 fail and the rest are expected to pass.
@@ -346,7 +364,7 @@ pnpm --filter @hookflow/worker learn:scheduler   # repeating jobs
 - The compiled API does not start (`node dist/server.js`), because the database
   package ships TypeScript source. Run the apps in development mode.
 - Rate limits are held in memory, so they apply per API process.
-- Captured response bodies mask only the endpoint's signing secret.
+- Masking of stored responses is pattern-based and can miss secrets.
 - Large backlogs are recovered 100 deliveries of each kind per sweep.
 - The session cookie requires the dashboard and API to be on the same site.
 - There is no password reset.

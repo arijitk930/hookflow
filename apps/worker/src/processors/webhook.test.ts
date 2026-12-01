@@ -273,12 +273,39 @@ describe("webhook delivery", () => {
 
     await setup(port).run(row.id);
 
-    expect((await read(row.id)).attempts[0]!.responseBody).toBe("key=[redacted]end");
+    // "end" touches the secret once the NUL is gone, so it is masked as part of the key
+    expect((await read(row.id)).attempts[0]!.responseBody).toBe("key=[redacted]");
     const logged = logLines.join("");
     expect(logged).toContain("delivery attempt finished");
     for (const hidden of [secret, "payload-marker", "url-marker"]) {
       expect(logged).not.toContain(hidden);
     }
+  });
+
+  it("masks credentials a receiver echoes, including one cut by the size limit", async () => {
+    const { createServer } = await import("node:http");
+    const echo = "Authorization: Bearer abc123def456ghi\nno route for url-marker-value\n";
+    // The secret starts just before the 1000-byte storage limit and ends after it
+    const padding = "x".repeat(990 - echo.length);
+    const server = createServer((_req, res) => res.writeHead(500).end(echo + padding + secret));
+    servers.push(server);
+    await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+    const port = (server.address() as AddressInfo).port;
+    const row = await fixtures.delivery(
+      {},
+      { url: `http://hooks.test:${port}/?key=url-marker-value`, secret }
+    );
+
+    await setup(port).run(row.id);
+
+    const stored = (await read(row.id)).attempts[0]!.responseBody!;
+    expect(stored).toBe(
+      `Authorization: [redacted]
+no route for [redacted]
+${padding}[redacted]`
+    );
+    expect(Buffer.byteLength(stored)).toBeLessThanOrEqual(1000);
+    expect(stored).not.toContain(secret.slice(0, 8));
   });
 
   it("retries through the real queue and then succeeds", async () => {
