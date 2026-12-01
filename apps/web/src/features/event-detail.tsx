@@ -108,8 +108,8 @@ function Delivery({ delivery, loadedAt }: { delivery: EventDeliveryDto; loadedAt
         )}
         {isOverdue(delivery, loadedAt) && (
           <p className="mt-3 rounded-lg border border-amber-400/20 bg-amber-400/6 p-3 text-sm text-amber-200">
-            This should have been sent by now. Check that the worker is running. HookFlow can&apos;t
-            yet recover a delivery that never reached the queue.
+            This should have been sent by now. Check that the worker is running: it queues missed
+            deliveries again, usually within about a minute.
           </p>
         )}
 

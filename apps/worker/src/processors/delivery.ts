@@ -24,8 +24,8 @@ export function createDeliveryProcessor(deliver: Deliver, log: Logger) {
     try {
       await deliver(claim, jobLog);
     } catch (err) {
-      // Our own failure. Give the row back; if that fails too (database down),
-      // stale-claim recovery has to pick it up.
+      // Our own failure. Give the row back for the recovery sweep to queue later;
+      // if that fails too (database down), the sweep ends the stale claim.
       await releaseClaim(claim).catch((releaseError: unknown) =>
         jobLog.error({ err: releaseError }, "could not release claim")
       );

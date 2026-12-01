@@ -12,7 +12,8 @@
     "learn:basics": "tsx examples/01-basics.ts",
     "learn:peek": "tsx examples/02-peek.ts",
     "learn:stalled": "tsx examples/03-stalled.ts",
-    "receiver": "tsx examples/04-receiver.ts"
+    "receiver": "tsx examples/04-receiver.ts",
+    "learn:scheduler": "tsx examples/05-scheduler.ts"
   },
   "dependencies": {
     "@hookflow/db": "workspace:*",

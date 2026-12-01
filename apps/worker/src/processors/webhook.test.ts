@@ -216,7 +216,7 @@ describe("webhook delivery", () => {
     const { deliver, enqueue } = setup(target.port);
     const old = (await claimDelivery(row.id, new Date(Date.now() - 500)))!;
     // Another worker takes the row over
-    await releaseClaim(old);
+    await releaseClaim(old, 0);
     const newer = (await claimDelivery(row.id))!;
 
     await deliver(old, log);

@@ -1,8 +1,10 @@
 import { prisma } from "@hookflow/db";
 import { createConnectionReporter, createLogger } from "@hookflow/logger";
-import { createDeliveryProducer, withTimeout } from "@hookflow/queue";
+import { createDeliveryProducer, withTimeout, type DeliveryRef } from "@hookflow/queue";
 import { config } from "./config.js";
+import { createMaintenance } from "./maintenance.js";
 import { createWebhookDeliver } from "./processors/webhook.js";
+import { createRecovery } from "./services/recovery.js";
 import { createDeliveryWorker } from "./worker.js";
 
 /** Longer than the webhook timeout, so a normal delivery can finish. */
@@ -11,7 +13,7 @@ const ENQUEUE_TIMEOUT_MS = 5_000;
 
 const log = createLogger({ service: "worker", level: config.LOG_LEVEL });
 
-// The worker also produces: it queues its own retries
+// The worker also produces: it queues its own retries and recovered deliveries
 const reporter = createConnectionReporter(log, "Queue");
 const producer = createDeliveryProducer({
   redisUrl: config.REDIS_URL,
@@ -19,6 +21,12 @@ const producer = createDeliveryProducer({
   onError: reporter.error,
   onReady: reporter.ready,
 });
+
+const enqueue = (refs: DeliveryRef[]) =>
+  withTimeout(
+    producer.ready().then(() => producer.enqueue(refs)),
+    ENQUEUE_TIMEOUT_MS
+  );
 
 const deliver = createWebhookDeliver({
   send: {
@@ -30,11 +38,7 @@ const deliver = createWebhookDeliver({
     maxResponseBytes: config.WEBHOOK_MAX_RESPONSE_BYTES,
   },
   encryptionKey: config.ENCRYPTION_KEY,
-  enqueue: (refs) =>
-    withTimeout(
-      producer.ready().then(() => producer.enqueue(refs)),
-      ENQUEUE_TIMEOUT_MS
-    ),
+  enqueue,
 });
 
 const delivery = createDeliveryWorker({
@@ -45,9 +49,21 @@ const delivery = createDeliveryWorker({
   log,
 });
 
-void delivery.ready().then(() =>
+const maintenance = createMaintenance({
+  redisUrl: config.REDIS_URL,
+  prefix: config.QUEUE_PREFIX,
+  everyMs: config.RECOVERY_INTERVAL_MS,
+  run: createRecovery({ enqueue, log }),
+  log,
+});
+
+void Promise.all([delivery.ready(), maintenance.ready()]).then(() =>
   log.info(
-    { concurrency: config.WORKER_CONCURRENCY, prefix: config.QUEUE_PREFIX },
+    {
+      concurrency: config.WORKER_CONCURRENCY,
+      prefix: config.QUEUE_PREFIX,
+      recoveryEveryMs: config.RECOVERY_INTERVAL_MS,
+    },
     "worker ready"
   )
 );
@@ -66,7 +82,7 @@ async function shutdown(signal: string) {
   }, SHUTDOWN_TIMEOUT_MS).unref();
 
   try {
-    await delivery.close();
+    await Promise.all([delivery.close(), maintenance.close()]);
     await producer.close();
     await prisma.$disconnect();
     log.info("shutdown complete");

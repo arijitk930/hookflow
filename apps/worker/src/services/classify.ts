@@ -49,6 +49,23 @@ export interface ClassifyContext {
   now: number;
 }
 
+/** An attempt whose worker died: we never learned what happened. */
+export function classifyInterrupted(
+  context: Pick<ClassifyContext, "attemptNumber" | "maxAttempts" | "random">
+): Decision {
+  const attempt = {
+    outcome: "NETWORK_ERROR" as const,
+    statusCode: null,
+    error: "Worker stopped before the result was saved",
+  };
+  if (context.attemptNumber >= context.maxAttempts) return { ...attempt, status: "FAILED" };
+  return {
+    ...attempt,
+    status: "RETRYING",
+    delayMs: retryDelayMs(context.attemptNumber, context.random),
+  };
+}
+
 /**
  * 2xx succeeds. 408, 429, 5xx, timeouts and network failures are retried while
  * attempts remain. Redirects, other 4xx and forbidden addresses fail at once.

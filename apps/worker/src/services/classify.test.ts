@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { classify, parseRetryAfter, retryDelayMs, type ClassifyContext } from "./classify.js";
+import { classify, classifyInterrupted, parseRetryAfter, retryDelayMs, type ClassifyContext } from "./classify.js";
 import type { SendResult } from "./send.js";
 
 const now = Date.parse("Fri, 27 Nov 2026 10:00:00 GMT");
@@ -114,4 +114,21 @@ describe("parseRetryAfter", () => {
       expect(parseRetryAfter(value, now)).toBe(value === "2027" ? 2_027_000 : undefined);
     }
   );
+});
+
+describe("classifyInterrupted", () => {
+  it("retries with the normal backoff while attempts remain", () => {
+    expect(classifyInterrupted({ attemptNumber: 2, maxAttempts: 5, random: 0.5 })).toMatchObject({
+      outcome: "NETWORK_ERROR",
+      status: "RETRYING",
+      statusCode: null,
+      delayMs: 30_000,
+    });
+  });
+
+  it("fails after the last attempt", () => {
+    expect(classifyInterrupted({ attemptNumber: 5, maxAttempts: 5, random: 0.5 }).status).toBe(
+      "FAILED"
+    );
+  });
 });

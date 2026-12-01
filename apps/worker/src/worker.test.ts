@@ -83,7 +83,10 @@ describe("claimDelivery", () => {
 
     expect(claim?.attemptCount).toBe(2);
     expect(await releaseClaim(claim!)).toBe(true);
-    expect(await read(id)).toMatchObject({ status: "RETRYING", claimedAt: null, attemptCount: 2 });
+    const released = await read(id);
+    expect(released).toMatchObject({ status: "RETRYING", claimedAt: null, attemptCount: 2 });
+    // Pushed ahead, so a fault in our code can't be retried in a tight loop
+    expect(released.nextAttemptAt!.getTime()).toBeGreaterThan(Date.now() + 30_000);
   });
 
   it.each<[string, DeliveryState]>([
@@ -111,7 +114,7 @@ describe("claimDelivery", () => {
   it("does not let an old claim release a newer one", async () => {
     const { id } = await createDelivery();
     const old = await claimDelivery(id, new Date(Date.now() - 500));
-    await releaseClaim(old!);
+    await releaseClaim(old!, 0);
     const newer = await claimDelivery(id);
 
     expect(await releaseClaim(old!)).toBe(false);
@@ -167,7 +170,7 @@ describe("delivery worker", () => {
     expect(await producer.queue.getJob(`${id}-1`)).toBeUndefined();
   });
 
-  // The gap that stale-claim recovery (a later step) has to close
+  // BullMQ alone isn't enough: the recovery sweep closes this gap
   it("cannot rescue a row left PROCESSING by a crashed worker", async () => {
     const { id } = await createDelivery({ status: "PROCESSING" });
     let calls = 0;

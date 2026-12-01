@@ -9,6 +9,7 @@ export interface DeliveryState {
   status?: DeliveryStatus;
   attemptCount?: number;
   nextAttemptAt?: Date;
+  claimedAt?: Date;
 }
 
 export interface EndpointState {

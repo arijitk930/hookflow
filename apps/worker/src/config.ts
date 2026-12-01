@@ -16,6 +16,8 @@ const envSchema = z.object({
   QUEUE_PREFIX: z.string().regex(/^[A-Za-z0-9_-]+$/).default("hookflow"),
   // Deliveries handled at once; at most the database pool size (10)
   WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(10).default(5),
+  // How often to look for missed and abandoned deliveries
+  RECOVERY_INTERVAL_MS: z.coerce.number().int().min(1_000).max(600_000).default(30_000),
   // Must match the API, which encrypts the signing secrets
   ENCRYPTION_KEY: z
     .string()

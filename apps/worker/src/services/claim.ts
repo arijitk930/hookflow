@@ -7,6 +7,9 @@ import { prisma } from "@hookflow/db";
 /** Allowance for the clocks of the API and worker machines differing slightly. */
 export const CLOCK_TOLERANCE_MS = 1000;
 
+/** How long a released delivery waits, so a fault in our code can't spin. */
+export const RELEASE_DELAY_MS = 60_000;
+
 export interface Claim {
   deliveryId: string;
   /** Identifies this claim; later writes must match it. */
@@ -40,13 +43,18 @@ export async function claimDelivery(deliveryId: string, now = new Date()): Promi
 }
 
 /**
- * Gives a claimed delivery back without recording an attempt. Does nothing, and
- * returns false, if the claim is no longer ours ("fencing").
+ * Gives a claimed delivery back without recording an attempt, due again after
+ * `retryInMs`. Does nothing, and returns false, if the claim is no longer ours
+ * ("fencing").
  */
-export async function releaseClaim(claim: Claim): Promise<boolean> {
+export async function releaseClaim(claim: Claim, retryInMs = RELEASE_DELAY_MS): Promise<boolean> {
   const { count } = await prisma.delivery.updateMany({
     where: { id: claim.deliveryId, status: "PROCESSING", claimedAt: claim.claimedAt },
-    data: { status: claim.attemptCount === 0 ? "PENDING" : "RETRYING", claimedAt: null },
+    data: {
+      status: claim.attemptCount === 0 ? "PENDING" : "RETRYING",
+      claimedAt: null,
+      nextAttemptAt: new Date(Date.now() + retryInMs),
+    },
   });
   return count === 1;
 }
