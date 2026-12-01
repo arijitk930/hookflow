@@ -1,6 +1,8 @@
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
+  // Test against the workspace packages' source, not their last build
+  ssr: { resolve: { conditions: ["hookflow-source", "node", "development|production"] } },
   test: {
     // Keep test jobs out of the development queue
     env: { QUEUE_PREFIX: "hookflow-test" },

@@ -10,15 +10,26 @@
  * Generated client lives at: prisma/generated/prisma/
  * Run `pnpm --filter @hookflow/db db:generate` to regenerate.
  */
+import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import dotenv from "dotenv";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../prisma/generated/prisma/client.js";
 
+/** The repository root, found from the source or the compiled code; none once deployed. */
+function workspaceRoot(): string | undefined {
+  let dir = path.dirname(fileURLToPath(import.meta.url));
+  while (!existsSync(path.join(dir, "pnpm-workspace.yaml"))) {
+    if (dir === path.dirname(dir)) return;
+    dir = path.dirname(dir);
+  }
+  return dir;
+}
+
 if (!process.env.DATABASE_URL) {
-  const __dirname = path.dirname(fileURLToPath(import.meta.url));
-  dotenv.config({ path: path.resolve(__dirname, "../../../.env") });
+  const root = workspaceRoot();
+  if (root) dotenv.config({ path: path.join(root, ".env") });
   dotenv.config();
 }
 

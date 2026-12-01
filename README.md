@@ -62,6 +62,11 @@ flowchart LR
 | `packages/security` | Signatures, secret encryption, URL safety checks |
 | `packages/logger` | Structured logging with redaction |
 | `packages/shared` | TypeScript types shared across apps |
+| `scripts` | Build clean-up and the production smoke check |
+
+Each package offers its TypeScript source to development tools and its compiled code
+to Node, chosen by the `hookflow-source` export condition. Development servers, tests
+and type checks therefore see edits without a build.
 
 **Stack:** TypeScript, Next.js 16, React 19, Tailwind CSS 4, Express 4, Zod 3,
 Prisma 7, PostgreSQL, BullMQ 6, Redis 7, Vitest, pnpm workspaces.
@@ -140,6 +145,35 @@ pnpm dev                              # dashboard: http://localhost:3001
 Open the dashboard at `localhost`, not `127.0.0.1`: the API only accepts browser
 requests from `WEB_ORIGIN`. To point the dashboard at a different API address, set
 `NEXT_PUBLIC_API_URL` in `apps/web/.env.local`.
+
+## Build for production
+
+```bash
+pnpm install --frozen-lockfile
+pnpm build                                        # also generates the database client
+pnpm --filter @hookflow/db db:migrate:deploy      # once per release, before starting
+
+pnpm --filter @hookflow/api start                 # node dist/server.js
+pnpm --filter @hookflow/worker start              # node dist/main.js
+pnpm --filter web start                           # http://localhost:3001
+```
+
+- Set `NODE_ENV=production`, leave `SSRF_ALLOWED_PRIVATE_HOSTS` empty, and serve the
+  dashboard and API over HTTPS: the session cookie is then `Secure`.
+- Set `NEXT_PUBLIC_API_URL` **before** building; it is fixed into the dashboard.
+- `pnpm --filter @hookflow/api deploy --prod <folder>` (and the same for the worker),
+  run after a build, makes a folder holding only compiled code and production
+  dependencies. Run `node dist/server.js` or `node dist/main.js` in it, with settings
+  supplied as environment variables.
+- Migrations need the Prisma CLI, a development dependency, so run them from the full
+  repository rather than from a packaged folder.
+
+`pnpm smoke:production` builds the backend, packages it, checks production-mode
+behaviour, then delivers a signed webhook to a local receiver in development mode. It
+needs Redis and a migrated **development** database, removes the accounts it creates,
+and refuses to run while any delivery there is unfinished.
+
+There is no Docker image, continuous integration or hosted deployment yet.
 
 ## Try it
 
@@ -381,8 +415,6 @@ pnpm --filter @hookflow/worker learn:scheduler   # repeating jobs
 
 ## Known limitations
 
-- The compiled API does not start (`node dist/server.js`), because the database
-  package ships TypeScript source. Run the apps in development mode.
 - Rate limits are held in memory, so they apply per API process.
 - Masking of stored responses is pattern-based and can miss secrets.
 - Large backlogs are recovered 100 deliveries of each kind per sweep.
@@ -398,5 +430,5 @@ Planned next:
 
 - [ ] OpenAPI documentation
 - [ ] Database seed data and root database scripts
-- [ ] Production build fix, continuous integration and deployment
+- [ ] Continuous integration and deployment
 - [ ] Separate test database and automated browser tests

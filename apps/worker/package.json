@@ -3,17 +3,18 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "main": "./src/main.ts",
+  "main": "./dist/main.js",
   "scripts": {
-    "dev": "tsx watch src/main.ts",
-    "build": "tsc",
-    "typecheck": "tsc --noEmit",
+    "dev": "tsx watch --conditions=hookflow-source src/main.ts",
+    "build": "node ../../scripts/clean-dist.mjs && tsc -p tsconfig.build.json",
+    "start": "node dist/main.js",
+    "typecheck": "tsc",
     "test": "vitest run",
-    "learn:basics": "tsx examples/01-basics.ts",
-    "learn:peek": "tsx examples/02-peek.ts",
-    "learn:stalled": "tsx examples/03-stalled.ts",
-    "receiver": "tsx examples/04-receiver.ts",
-    "learn:scheduler": "tsx examples/05-scheduler.ts"
+    "learn:basics": "tsx --conditions=hookflow-source examples/01-basics.ts",
+    "learn:peek": "tsx --conditions=hookflow-source examples/02-peek.ts",
+    "learn:stalled": "tsx --conditions=hookflow-source examples/03-stalled.ts",
+    "receiver": "tsx --conditions=hookflow-source examples/04-receiver.ts",
+    "learn:scheduler": "tsx --conditions=hookflow-source examples/05-scheduler.ts"
   },
   "dependencies": {
     "@hookflow/db": "workspace:*",
@@ -30,5 +31,8 @@
     "tsx": "^4.23.15",
     "typescript": "^5.9.3",
     "vitest": "^3.0.7"
-  }
+  },
+  "files": [
+    "dist"
+  ]
 }
