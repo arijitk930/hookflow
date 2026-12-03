@@ -1,60 +1,136 @@
-import { ArrowRight, Database, Layers, Send, Webhook } from "lucide-react";
-import { Stagger, StaggerItem } from "@/components/motion/reveal";
-import { Section } from "./section";
+"use client";
 
-const steps = [
+import { useEffect, useRef, useState } from "react";
+import { ArrowDown, CircleCheck, Clock3, Inbox } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { cn } from "@/lib/utils";
+import { example, type DeliveryPhase } from "./delivery-example";
+import { DeliveryPreview } from "./delivery-preview";
+
+type Chapter = {
+  id?: string;
+  phase: DeliveryPhase;
+  icon: typeof Inbox;
+  title: string;
+  text: string;
+  label: string;
+  status: string;
+  tone: "info" | "warning" | "success";
+};
+
+const chapters: readonly Chapter[] = [
   {
-    icon: Send,
-    title: "Your app sends an event",
-    text: "One authenticated POST with a type and a JSON body. An idempotency key makes retries on your side safe.",
+    phase: "accepted",
+    icon: Inbox,
+    title: "One request starts the delivery",
+    text: "Your app sends order.created. HookFlow saves the event and creates a delivery for each matching endpoint before returning 202 Accepted.",
+    label: example.eventId,
+    status: "202 Accepted",
+    tone: "info",
   },
   {
-    icon: Database,
-    title: "It is saved first",
-    text: "The event and one delivery per matching endpoint are written to PostgreSQL before the API answers 202.",
+    phase: "retrying",
+    icon: Clock3,
+    title: "Billing is temporarily unavailable",
+    text: "Orders and Notifications accept the webhook. Billing returns 503, so HookFlow records the response and retries that endpoint without resending to the others.",
+    label: "Billing · Attempt 1",
+    status: "503 Unavailable",
+    tone: "warning",
   },
   {
-    icon: Layers,
-    title: "Workers deliver",
-    text: "A queue hands each delivery to a worker, which signs the request and sends it with a timeout.",
-  },
-  {
-    icon: Webhook,
-    title: "You see the result",
-    text: "Every attempt is recorded. Temporary failures are retried with backoff; the dashboard shows the rest.",
+    id: "features",
+    phase: "delivered",
+    icon: CircleCheck,
+    title: "The retry succeeds. The history stays.",
+    text: "Billing returns 200 on the second attempt. Open the delivery log to see both responses, when each attempt ran, and how long it took.",
+    label: "Billing · Attempt 2",
+    status: "200 OK",
+    tone: "success",
   },
 ];
 
 export function HowItWorks() {
+  const [phase, setPhase] = useState<DeliveryPhase>("accepted");
+  const story = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const media = window.matchMedia("(min-width: 64rem) and (prefers-reduced-motion: no-preference)");
+    const scenes = story.current?.querySelectorAll<HTMLElement>("[data-delivery-phase]");
+    if (!scenes?.length) return;
+
+    const steps = Array.from(scenes);
+    let frame = 0;
+    const sync = () => {
+      if (!media.matches) return;
+      window.cancelAnimationFrame(frame);
+      frame = window.requestAnimationFrame(() => {
+        const line = window.innerHeight * 0.42;
+        const index = steps.findLastIndex((scene) => scene.getBoundingClientRect().top <= line);
+        setPhase(chapters[Math.max(index, 0)].phase);
+      });
+    };
+    sync();
+    window.addEventListener("scroll", sync, { passive: true });
+    window.addEventListener("resize", sync);
+    media.addEventListener("change", sync);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", sync);
+      window.removeEventListener("resize", sync);
+      media.removeEventListener("change", sync);
+    };
+  }, []);
+
   return (
-    <Section
-      id="how-it-works"
-      eyebrow="How it works"
-      title="From one API call to every receiver"
-      description="PostgreSQL is the source of truth, so losing the queue never loses a delivery."
-    >
-      <Stagger className="grid gap-4 md:grid-cols-4">
-        {steps.map(({ icon: Icon, title, text }, i) => (
-          <StaggerItem key={title} className="relative">
-            <div className="h-full rounded-2xl border border-border bg-card p-6">
-              <div className="flex items-center justify-between">
-                <span className="flex size-10 items-center justify-center rounded-xl bg-accent text-accent-foreground">
-                  <Icon className="size-5" aria-hidden />
-                </span>
-                <span className="font-mono text-xs text-muted-foreground">0{i + 1}</span>
-              </div>
-              <h3 className="mt-5 font-semibold">{title}</h3>
-              <p className="mt-2 text-sm text-muted-foreground">{text}</p>
+    <section id="how-it-works" aria-labelledby="delivery-story" className="scroll-mt-24 py-12 sm:py-16">
+      <div className="mx-auto max-w-6xl px-4 sm:px-6">
+        <div className="max-w-2xl">
+          <h2 id="delivery-story" className="text-4xl font-semibold tracking-tight text-balance sm:text-5xl">
+            Follow one webhook from request to receipt
+          </h2>
+          <p className="mt-4 max-w-xl text-pretty text-muted-foreground">
+            An order comes in. Three services need to hear about it. One of them is temporarily unavailable.
+          </p>
+        </div>
+        <div
+          ref={story}
+          className="mt-8 grid items-start gap-6 motion-safe:lg:grid-cols-[minmax(0,0.7fr)_minmax(0,1fr)] motion-safe:lg:gap-12"
+        >
+          <div className="space-y-4">
+            {chapters.map(({ id, phase: step, icon: Icon, title, text, label, status, tone }) => (
+              <article
+                id={id}
+                key={step}
+                data-delivery-phase={step}
+                className={cn(
+                  "scroll-mt-24 rounded-2xl border bg-card p-5 sm:p-7 motion-safe:lg:flex motion-safe:lg:min-h-112 motion-safe:lg:flex-col motion-safe:lg:justify-center motion-safe:lg:transition-colors",
+                  phase === step && "motion-safe:lg:border-primary/45"
+                )}
+              >
+                <div className="mb-4 flex size-10 items-center justify-center rounded-xl border bg-accent text-link">
+                  <Icon aria-hidden className="size-5" />
+                </div>
+                <h3 className="text-2xl font-semibold tracking-tight text-balance">{title}</h3>
+                <p className="mt-3 text-sm leading-relaxed text-muted-foreground sm:text-base">{text}</p>
+                <div className="mt-5 flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-background p-3">
+                  <span className="font-mono text-xs break-all text-muted-foreground">{label}</span>
+                  <Badge variant={tone}>{status}</Badge>
+                </div>
+              </article>
+            ))}
+            <div className="motion-safe:lg:hidden">
+              <DeliveryPreview phase="delivered" />
             </div>
-            {i < steps.length - 1 && (
-              <ArrowRight
-                aria-hidden
-                className="absolute top-1/2 -right-3.5 z-10 hidden size-5 -translate-y-1/2 rounded-full bg-background text-muted-foreground md:block"
-              />
-            )}
-          </StaggerItem>
-        ))}
-      </Stagger>
-    </Section>
+          </div>
+          <div className="hidden motion-safe:lg:sticky motion-safe:lg:top-28 motion-safe:lg:block">
+            <DeliveryPreview phase={phase} />
+          </div>
+        </div>
+        <a href="#developers" className="mt-8 inline-flex items-center gap-2 text-sm font-medium text-link hover:underline">
+          See the request that started it
+          <ArrowDown aria-hidden className="size-4" />
+        </a>
+      </div>
+    </section>
   );
 }

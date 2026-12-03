@@ -147,6 +147,20 @@ The landing page is at `/` and the signed-in dashboard under `/dashboard`. Open 
 requests from `WEB_ORIGIN`. To point the dashboard at a different API address, set
 `NEXT_PUBLIC_API_URL` in `apps/web/.env.local`.
 
+### Test password recovery locally
+
+Run `docker compose --profile recovery up -d mailpit` to start the local inbox.
+Set `SMTP_URL=smtp://127.0.0.1:1025` and
+`PASSWORD_RESET_FROM=no-reply@example.test` in the root `.env`. Apply the database
+migrations from step 4, then restart the API.
+Register a test account, use **Forgot password?** on the sign-in screen, and open
+the reset message in [Mailpit](http://localhost:8025).
+
+For deployment, set both variables to your SMTP connection URL and an authorised
+sender address. Use implicit TLS (`smtps://`) or an SMTP server that supports
+STARTTLS. Links use the configured `WEB_ORIGIN`, expire after 30 minutes, and can
+only be used once. A successful reset signs out existing sessions.
+
 ## Build for production
 
 ```bash
@@ -305,6 +319,8 @@ All routes are under `/api/v1`. Errors have the shape
 | Method and path | Authentication |
 |---|---|
 | `POST /auth/register`, `POST /auth/login` | None |
+| `POST /auth/forgot-password` | None |
+| `POST /auth/reset-password` | One-time reset token |
 | `POST /auth/logout`, `GET /auth/me` | Session |
 | `POST /api-keys`, `GET /api-keys`, `DELETE /api-keys/:id` | Session |
 | `POST /endpoints`, `GET /endpoints` | Session |
@@ -428,8 +444,6 @@ landing page is an illustration with made-up names, not live data.
 - Masking of stored responses is pattern-based and can miss secrets.
 - Large backlogs are recovered 100 deliveries of each kind per sweep.
 - The session cookie requires the dashboard and API to be on the same site.
-- There is no password reset.
-- The light theme's chart colours have not yet been checked as thoroughly as the dark theme's.
 
 ## Project status
 

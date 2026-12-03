@@ -1,53 +1,46 @@
 import Link from "next/link";
-import { ArrowRight, Code } from "lucide-react";
-import { Reveal } from "@/components/motion/reveal";
-import { Badge } from "@/components/ui/badge";
+import { ArrowDown, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { routes } from "@/lib/routes";
 import { HeroPreview } from "./hero-preview";
 
 export function Hero() {
   return (
-    <section className="relative overflow-hidden">
+    <section className="relative isolate overflow-hidden">
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[32rem] bg-[radial-gradient(60rem_28rem_at_50%_-8rem,color-mix(in_oklch,var(--primary)_28%,transparent),transparent)]"
+        className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_top,var(--accent),transparent_58%)]"
       />
-      <div className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)] items-center gap-14 px-4 pt-32 pb-20 sm:px-6 lg:grid-cols-2 lg:pt-40 lg:pb-28">
-        <div>
-          <Reveal>
-            <Badge variant="outline" className="h-7 px-3">
-              Open source · In active development
-            </Badge>
-          </Reveal>
-          <Reveal delay={0.08}>
-            <h1 className="mt-6 text-4xl font-semibold tracking-tight text-balance sm:text-5xl lg:text-6xl">
-              Webhook delivery you can <span className="text-link">see</span> and trust.
-            </h1>
-          </Reveal>
-          <Reveal delay={0.16}>
-            <p className="mt-6 max-w-xl text-lg text-pretty text-muted-foreground">
-              Send one event to HookFlow. It signs each request, delivers it to every matching
-              endpoint, retries failures with backoff, and records every attempt so you can see
-              exactly what happened.
-            </p>
-          </Reveal>
-          <Reveal delay={0.24} className="mt-8 flex flex-wrap items-center gap-3">
-            <Button asChild size="lg" className="h-11 px-5 text-base">
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 -z-10 bg-[linear-gradient(to_right,var(--border)_1px,transparent_1px),linear-gradient(to_bottom,var(--border)_1px,transparent_1px)] bg-size-[48px_48px] opacity-50 mask-[radial-gradient(ellipse_at_50%_24%,black,transparent_68%)]"
+      />
+      <div className="mx-auto max-w-6xl px-4 pt-30 pb-8 sm:px-6 sm:pt-36 sm:pb-12">
+        <div className="mx-auto max-w-4xl text-center">
+          <h1 className="text-[clamp(2rem,8.6vw,5.75rem)] leading-[0.98] font-semibold tracking-[-0.065em] text-balance motion-safe:animate-in motion-safe:fade-in-80 motion-safe:slide-in-from-bottom-2 motion-safe:duration-500">
+            Send webhooks.<br />
+            <span className="text-link">See every attempt.</span>
+          </h1>
+          <p className="mx-auto mt-6 max-w-xl text-base text-pretty text-muted-foreground sm:text-lg">
+            Send one event. HookFlow delivers it to every matching endpoint, retries temporary
+            failures, and shows you exactly what happened.
+          </p>
+          <div className="mt-7 flex flex-wrap items-center justify-center gap-2 sm:gap-3">
+            <Button asChild size="lg" className="h-11 px-3 text-sm sm:px-5 sm:text-base">
               <Link href={routes.register}>
                 Get started <ArrowRight aria-hidden />
               </Link>
             </Button>
-            <Button asChild variant="outline" size="lg" className="h-11 px-5 text-base">
-              <a href="https://github.com/arijitk930/hookflow">
-                <Code aria-hidden /> View source
+            <Button asChild variant="outline" size="lg" className="h-11 px-3 text-sm sm:px-5 sm:text-base">
+              <a href="#how-it-works">
+                Watch a delivery <ArrowDown aria-hidden />
               </a>
             </Button>
-          </Reveal>
+          </div>
         </div>
-        <Reveal delay={0.2} y={28}>
+        <div className="mt-9 sm:mt-12 motion-safe:animate-in motion-safe:fade-in-80 motion-safe:slide-in-from-bottom-3 motion-safe:duration-500">
           <HeroPreview />
-        </Reveal>
+        </div>
       </div>
     </section>
   );

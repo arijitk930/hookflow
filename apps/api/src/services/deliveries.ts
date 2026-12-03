@@ -87,7 +87,15 @@ export async function listDeliveries(
 
   const rows = await prisma.delivery.findMany({
     where: { id: { in: pageIds }, event: { userId } },
-    include: { ...deliveryInclude, event: { select: { type: true, createdAt: true } } },
+    include: {
+      ...deliveryInclude,
+      event: { select: { type: true, createdAt: true } },
+      attempts: {
+        orderBy: { attemptNumber: "desc" },
+        take: 1,
+        select: { durationMs: true, statusCode: true },
+      },
+    },
   });
   const byId = new Map(rows.map((row) => [row.id, row]));
 
@@ -96,6 +104,7 @@ export async function listDeliveries(
     items: pageIds.flatMap((id) => {
       const row = byId.get(id);
       if (!row) return [];
+      const [lastAttempt] = row.attempts;
       return {
         id,
         eventId: row.eventId,
@@ -107,6 +116,7 @@ export async function listDeliveries(
         attemptCount: row.attemptCount,
         maxAttempts: row.maxAttempts,
         lastStatusCode: row.lastStatusCode,
+        lastResponseMs: lastAttempt && lastAttempt.statusCode !== null ? lastAttempt.durationMs : null,
         createdAt: row.event.createdAt.toISOString(),
       };
     }),

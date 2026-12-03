@@ -1,5 +1,5 @@
 import type { CookieOptions } from "express";
-import { prisma } from "@hookflow/db";
+import { prisma, type Prisma } from "@hookflow/db";
 import { config } from "../config.js";
 import { generateToken, hashToken } from "../lib/tokens.js";
 
@@ -15,9 +15,12 @@ export const sessionCookieOptions: CookieOptions = {
 };
 
 /** Creates a session row and returns the raw token for the cookie (never stored). */
-export async function createSession(userId: string): Promise<string> {
+export async function createSession(
+  userId: string,
+  client: Pick<Prisma.TransactionClient, "session"> = prisma
+): Promise<string> {
   const token = generateToken();
-  await prisma.session.create({
+  await client.session.create({
     data: {
       userId,
       tokenHash: hashToken(token),
@@ -25,6 +28,16 @@ export async function createSession(userId: string): Promise<string> {
     },
   });
   return token;
+}
+
+export async function createSessionForPassword(userId: string, verifiedHash: string): Promise<string | null> {
+  return prisma.$transaction(async (tx) => {
+    // Serialize session issuance with password resets, which update this same user row.
+    const users = await tx.$queryRaw<{ id: string }[]>`
+      SELECT id FROM "User" WHERE id = ${userId} AND "passwordHash" = ${verifiedHash} FOR UPDATE
+    `;
+    return users.length ? createSession(userId, tx) : null;
+  });
 }
 
 export interface SessionUser {

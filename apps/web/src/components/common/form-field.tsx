@@ -10,20 +10,43 @@ export function Field({
   label,
   error,
   hint,
+  labelAction,
+  inputAction,
+  inputPrefix,
+  className,
   ...props
-}: ComponentProps<"input"> & { label: string; error?: string; hint?: string }) {
+}: ComponentProps<"input"> & {
+  label: string;
+  error?: string;
+  hint?: string;
+  labelAction?: ReactNode;
+  inputAction?: ReactNode;
+  inputPrefix?: ReactNode;
+}) {
   const id = useId();
   const noteId = `${id}-note`;
   const note = error ?? hint;
   return (
     <div className="space-y-1.5">
-      <Label htmlFor={id}>{label}</Label>
-      <Input
-        id={id}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={note ? noteId : undefined}
-        {...props}
-      />
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <Label htmlFor={id}>{label}</Label>
+        {labelAction}
+      </div>
+      <div className="relative">
+        <Input
+          id={id}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={note ? noteId : undefined}
+          className={cn(inputAction && "pr-12", inputPrefix && "pl-10", className)}
+          {...props}
+        />
+        {inputPrefix && (
+          <span aria-hidden className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-muted-foreground">
+            {inputPrefix}
+          </span>
+        )}
+        {inputAction}
+      </div>
       {note && (
         <p id={noteId} className={cn("text-xs", error ? "text-destructive" : "text-muted-foreground")}>
           {note}

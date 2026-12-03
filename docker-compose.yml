@@ -1,6 +1,6 @@
 name: hookflow-dev
 
-# PostgreSQL is hosted on Neon (see neon.ts); only Redis runs locally.
+# PostgreSQL is hosted on Neon (see neon.ts).
 services:
   redis:
     image: redis:7-alpine
@@ -16,6 +16,13 @@ services:
       timeout: 5s
       retries: 10
       start_period: 5s
+
+  mailpit:
+    image: axllent/mailpit
+    profiles: ["recovery"]
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
 
 volumes:
   redis_data:

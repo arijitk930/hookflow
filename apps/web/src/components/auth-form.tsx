@@ -3,25 +3,26 @@
 import { routes } from "@/lib/routes";
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { Logo } from "@/components/logo";
-import { ThemeToggle } from "@/components/theme-toggle";
+import { ArrowRight, LockKeyhole, Mail } from "lucide-react";
 import type { UserDto } from "@hookflow/shared";
 import { ApiError, api, errorMessage } from "@/lib/api";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { AuthSubmit } from "@/components/auth-submit";
 import { ErrorMessage } from "@/components/common/states";
 import { Field } from "@/components/common/form-field";
+import { PasswordField } from "@/components/password-field";
 
 const copy = {
   login: {
-    title: "Sign in to HookFlow",
+    title: "Welcome back",
+    description: "Sign in to your HookFlow account.",
     submit: "Sign in",
-    other: { text: "New here?", href: "/register", label: "Create an account" },
+    other: { text: "New to HookFlow?", href: routes.register, label: "Create an account" },
   },
   register: {
     title: "Create your account",
+    description: "Set up HookFlow to start sending webhooks.",
     submit: "Create account",
-    other: { text: "Already have an account?", href: "/login", label: "Sign in" },
+    other: { text: "Already have an account?", href: routes.login, label: "Sign in" },
   },
 } as const;
 
@@ -64,50 +65,50 @@ export function AuthForm({ mode }: { mode: keyof typeof copy }) {
     emailError || passwordError ? undefined : typeof error === "string" ? error : error?.message;
 
   return (
-    <main className="relative flex min-h-screen items-center justify-center p-4">
-      <ThemeToggle className="absolute top-4 right-4" />
-      <div className="w-full max-w-sm">
-        <div className="mb-8 flex justify-center">
-          <Link href={routes.home} aria-label="HookFlow home">
-            <Logo />
-          </Link>
-        </div>
-        <Card className="p-6">
-          <h1 className="mb-5 text-lg font-semibold">{text.title}</h1>
-          <form onSubmit={submit} className="space-y-4">
-            {formError && <ErrorMessage>{formError}</ErrorMessage>}
-            <Field
-              label="Email"
-              name="email"
-              type="email"
-              autoComplete="email"
-              required
-              maxLength={254}
-              error={emailError}
-            />
-            <Field
-              label="Password"
-              name="password"
-              type="password"
-              autoComplete={mode === "login" ? "current-password" : "new-password"}
-              required
-              minLength={mode === "register" ? 8 : undefined}
-              maxLength={128}
-              hint={mode === "register" ? "At least 8 characters." : undefined}
-              error={passwordError}
-            />
-            <Button type="submit" busy={busy} className="w-full">
-              {text.submit}
-            </Button>
-          </form>
-        </Card>
-        <p className="mt-5 text-center text-sm text-muted-foreground">
-          {text.other.text}{" "}
-          <Link href={text.other.href} className="font-medium text-link hover:underline">
-            {text.other.label}
-          </Link>
-        </p>
-      </div>
-    </main>
+    <>
+      <h1 className="text-3xl font-semibold tracking-tight text-balance sm:text-4xl">{text.title}</h1>
+      <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{text.description}</p>
+      <form method="post" onSubmit={submit} className="mt-7 space-y-5">
+        {formError && <ErrorMessage>{formError}</ErrorMessage>}
+        <Field
+          label="Email"
+          name="email"
+          type="email"
+          autoComplete={mode === "login" ? "username" : "email"}
+          autoCapitalize="none"
+          spellCheck={false}
+          required
+          maxLength={254}
+          error={emailError}
+          className="h-11"
+          placeholder="Enter your email"
+          inputPrefix={<Mail className="size-4" />}
+        />
+        <PasswordField
+          label="Password"
+          name="password"
+          autoComplete={mode === "login" ? "current-password" : "new-password"}
+          required
+          minLength={mode === "register" ? 8 : undefined}
+          maxLength={128}
+          hint={mode === "register" ? "At least 8 characters." : undefined}
+          error={passwordError}
+          placeholder={mode === "login" ? "Enter your password" : "Choose a password"}
+          inputPrefix={<LockKeyhole className="size-4" />}
+          labelAction={mode === "login" && (
+            <Link href={routes.forgotPassword} className="text-sm font-medium text-link hover:underline">
+              Forgot password?
+            </Link>
+          )}
+        />
+        <AuthSubmit busy={busy}>{text.submit}<ArrowRight aria-hidden /></AuthSubmit>
+      </form>
+      <p className="mt-6 text-center text-sm text-muted-foreground">
+        {text.other.text}{" "}
+        <Link href={text.other.href} className="font-medium text-link hover:underline">
+          {text.other.label}
+        </Link>
+      </p>
+    </>
   );
 }

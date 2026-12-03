@@ -5,6 +5,7 @@ import helmet from "helmet";
 import { config } from "./config.js";
 import { healthRouter } from "./routes/health.js";
 import { createAuthRouter } from "./routes/auth.js";
+import type { SendPasswordReset } from "./auth/password-reset.js";
 import { analyticsRouter } from "./routes/analytics.js";
 import { apiKeysRouter } from "./routes/apiKeys.js";
 import { createEndpointsRouter } from "./routes/endpoints.js";
@@ -25,6 +26,8 @@ const MANUAL_RETRIES_PER_MINUTE = 20;
 export interface AppOptions {
   /** Override AUTH_RATE_LIMIT_MAX (used by tests). */
   authRateLimitMax?: number;
+  /** Override recovery email delivery (used by tests). */
+  sendPasswordReset?: SendPasswordReset | null;
   /** Override EVENT_RATE_LIMIT_PER_MINUTE (used by tests). */
   eventRateLimit?: number;
   /** Override INGEST_AUTH_FAILURE_LIMIT (used by tests). */
@@ -84,7 +87,8 @@ export function createApp(options: AppOptions = {}): Express {
 
   // API v1 routes
   app.use("/api/v1/health", healthRouter);
-  app.use("/api/v1/auth", createAuthRouter(authRateLimiter));
+  const passwordResetLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, limit: 10 });
+  app.use("/api/v1/auth", createAuthRouter(authRateLimiter, passwordResetLimiter, options.sendPasswordReset));
   app.use("/api/v1/api-keys", apiKeysRouter);
   app.use(
     "/api/v1/endpoints",

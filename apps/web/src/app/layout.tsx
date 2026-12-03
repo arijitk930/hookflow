@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import { LandingIntro, LandingIntroScript } from "@/components/landing/intro";
 import { Providers } from "@/components/providers";
 import { cn } from "@/lib/utils";
 
@@ -21,13 +22,17 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    // suppressHydrationWarning: the theme script sets the "dark" class before React loads
+    // The theme and landing intro scripts can update this element before hydration.
     <html
       lang="en"
       suppressHydrationWarning
       className={cn("h-full antialiased", geistSans.variable, geistMono.variable)}
     >
+      <head>
+        <LandingIntroScript />
+      </head>
       <body className="min-h-full flex flex-col">
+        <LandingIntro />
         <Providers>{children}</Providers>
       </body>
     </html>

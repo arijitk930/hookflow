@@ -114,9 +114,29 @@ describe("GET /api/v1/deliveries", () => {
       attemptCount: 0,
       maxAttempts: 5,
       lastStatusCode: null,
+      lastResponseMs: null,
       createdAt: at(1).toISOString(),
     });
     expect(page.items.find((d) => d.endpointId === billing)?.endpointDeleted).toBe(true);
+  });
+
+  it("reports the latest response time and leaves it empty when the last attempt timed out", async () => {
+    const [answered, unanswered] = expected;
+    const startedAt = at(4);
+    const completedAt = at(5);
+    const timing = { startedAt, completedAt };
+    await prisma.deliveryAttempt.createMany({
+      data: [
+        { ...timing, deliveryId: answered!, attemptNumber: 1, outcome: "HTTP_ERROR", statusCode: 503, durationMs: 410 },
+        { ...timing, deliveryId: answered!, attemptNumber: 2, outcome: "HTTP_ERROR", statusCode: 503, durationMs: 275 },
+        { ...timing, deliveryId: unanswered!, attemptNumber: 1, outcome: "HTTP_ERROR", statusCode: 503, durationMs: 320 },
+        { ...timing, deliveryId: unanswered!, attemptNumber: 2, outcome: "TIMEOUT", durationMs: 10000 },
+      ],
+    });
+
+    const { items } = await list();
+    expect(items.find(({ id }) => id === answered)?.lastResponseMs).toBe(275);
+    expect(items.find(({ id }) => id === unanswered)?.lastResponseMs).toBeNull();
   });
 
   it("filters by status, endpoint and event type, alone or together", async () => {

@@ -33,6 +33,11 @@ const envSchema = z.object({
     .transform((value) => new URL(value).origin),
   // Max register/login attempts per IP per 15 minutes
   AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(20),
+  SMTP_URL: z.preprocess(
+    (value) => value === "" ? undefined : value,
+    z.string().url().refine((url) => /^smtps?:\/\//i.test(url), "Use an smtp:// or smtps:// URL").optional()
+  ),
+  PASSWORD_RESET_FROM: z.preprocess((value) => value === "" ? undefined : value, z.string().email().optional()),
   JWT_SECRET: z.string().min(16, "JWT_SECRET should be at least 16 chars"),
   SESSION_SECRET: z.string().min(16, "SESSION_SECRET should be at least 16 chars"),
   // AES-256 key for endpoint signing secrets
@@ -51,6 +56,9 @@ const envSchema = z.object({
     .transform((v) => v.split(",").map((h) => h.trim().toLowerCase()).filter(Boolean)),
   WEBHOOK_TIMEOUT_MS: z.coerce.number().default(10000),
   WEBHOOK_MAX_RESPONSE_BYTES: z.coerce.number().default(65536),
+}).refine((env) => Boolean(env.SMTP_URL) === Boolean(env.PASSWORD_RESET_FROM), {
+  path: ["PASSWORD_RESET_FROM"],
+  message: "Configure SMTP_URL and PASSWORD_RESET_FROM together",
 });
 
 const parsed = envSchema.safeParse({

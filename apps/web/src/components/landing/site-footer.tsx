@@ -6,8 +6,8 @@ const REPOSITORY = "https://github.com/arijitk930/hookflow";
 
 export function SiteFooter() {
   return (
-    <footer className="border-t border-border">
-      <div className="mx-auto flex max-w-6xl flex-col gap-8 px-4 py-12 sm:px-6 md:flex-row md:justify-between">
+    <footer>
+      <div className="mx-auto flex max-w-6xl flex-col gap-8 px-4 pt-4 pb-12 sm:px-6 md:flex-row md:justify-between">
         <div className="max-w-sm">
           <Logo />
           <p className="mt-4 text-sm text-muted-foreground">
@@ -15,11 +15,11 @@ export function SiteFooter() {
             active development, not a hosted service.
           </p>
         </div>
-        <div className="flex gap-16 text-sm">
+        <div className="grid grid-cols-2 gap-6 text-sm sm:gap-16">
           <div className="flex flex-col gap-2">
             <p className="font-medium">Product</p>
-            <a href="#features" className="text-muted-foreground hover:text-foreground">Features</a>
-            <a href="#developers" className="text-muted-foreground hover:text-foreground">For developers</a>
+            <a href="#how-it-works" className="text-muted-foreground hover:text-foreground">Walkthrough</a>
+            <a href="#developers" className="text-muted-foreground hover:text-foreground">Integration</a>
             <a href="#faq" className="text-muted-foreground hover:text-foreground">FAQ</a>
           </div>
           <div className="flex flex-col gap-2">

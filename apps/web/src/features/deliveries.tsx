@@ -18,11 +18,10 @@ import {
 import { usePagedList } from "@/lib/use-paged-list";
 import { useResource } from "@/lib/use-resource";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { EmptyState, ErrorMessage, LoadMore, Loading } from "@/components/common/states";
 import { Field, SelectField } from "@/components/common/form-field";
 import { PageHeader } from "@/components/common/page-header";
-import { DeliveryRow } from "./delivery-row";
+import { DeliveryList } from "./delivery-list";
 
 export function Deliveries() {
   // Bumped to reload from the first page
@@ -57,7 +56,7 @@ function Filtered({ version, onApply }: { version: number; onApply: () => void }
     <>
       {/* Remounted when the address changes, so Back also restores the fields */}
       <FilterForm key={query} filters={filters} onApply={onApply} />
-      <DeliveryList key={`${version}:${query}`} query={query} />
+      <FilteredDeliveries key={`${version}:${query}`} query={query} />
     </>
   );
 }
@@ -132,7 +131,6 @@ function FilterForm({ filters, onApply }: { filters: DeliveryFilters; onApply: (
         value={from}
         max={to || undefined}
         onChange={(e) => setFrom(e.target.value)}
-        style={{ colorScheme: "dark" }}
       />
       <Field
         label="To date"
@@ -141,7 +139,6 @@ function FilterForm({ filters, onApply }: { filters: DeliveryFilters; onApply: (
         value={to}
         min={from || undefined}
         onChange={(e) => setTo(e.target.value)}
-        style={{ colorScheme: "dark" }}
       />
       <div className="flex items-end gap-3">
         <Button type="submit" variant="secondary">
@@ -164,7 +161,7 @@ function FilterForm({ filters, onApply }: { filters: DeliveryFilters; onApply: (
   );
 }
 
-function DeliveryList({ query }: { query: string }) {
+function FilteredDeliveries({ query }: { query: string }) {
   const path = useCallback(
     (cursor?: string) =>
       deliveriesPath(parseDeliveryFilters(new URLSearchParams(query)), cursor),
@@ -196,13 +193,7 @@ function DeliveryList({ query }: { query: string }) {
   return (
     <div className="space-y-4">
       {error && <ErrorMessage onRetry={reload}>{error}</ErrorMessage>}
-      <Card>
-        <ul aria-label="Deliveries" className="divide-y divide-border">
-          {items.map((delivery) => (
-            <DeliveryRow key={delivery.id} delivery={delivery} />
-          ))}
-        </ul>
-      </Card>
+      <DeliveryList deliveries={items} label="Deliveries" />
       <LoadMore show={hasMore} busy={loadingMore} error={moreError} onClick={loadMore} />
     </div>
   );

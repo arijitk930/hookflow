@@ -5,7 +5,7 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
   return (
     <>
       <SiteHeader />
-      <div className="flex-1">{children}</div>
+      <div data-marketing className="flex-1">{children}</div>
       <SiteFooter />
     </>
   );

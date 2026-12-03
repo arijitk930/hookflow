@@ -4,6 +4,7 @@ import { routes } from "@/lib/routes";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Plus, Send } from "lucide-react";
+import { toast } from "sonner";
 import type { EndpointDto, EndpointWithSecretDto, TestDeliveryResponse } from "@hookflow/shared";
 import { api, errorMessage } from "@/lib/api";
 import { useResource } from "@/lib/use-resource";
@@ -43,6 +44,7 @@ export function Endpoints() {
       const { eventId } = await api<TestDeliveryResponse>(`/endpoints/${endpoint.id}/test`, {
         method: "POST",
       });
+      toast.success("Test delivery queued");
       router.push(routes.event(eventId));
     } catch (err) {
       setActionError(errorMessage(err));
@@ -59,6 +61,7 @@ export function Endpoints() {
         method: "PATCH",
         body: { isActive: !endpoint.isActive },
       });
+      toast.success(endpoint.isActive ? "Endpoint paused" : "Endpoint resumed");
       reload();
     } catch (err) {
       setActionError(errorMessage(err));
@@ -94,24 +97,20 @@ export function Endpoints() {
         )}
 
         {endpoints?.map((endpoint) => (
-          <Card key={endpoint.id} className="p-5">
+          <Card key={endpoint.id} className="p-5 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200">
             <article aria-label={endpoint.name}>
-              <div className="flex flex-wrap items-center gap-3">
-                <h2 className="font-semibold break-all">{endpoint.name}</h2>
-                <Badge variant={endpoint.isActive ? "success" : "muted"}>
-                  {endpoint.isActive ? "Active" : "Paused"}
-                </Badge>
-              </div>
-              <p className="mt-2 font-mono text-sm break-all text-muted-foreground">{endpoint.url}</p>
-              <ul aria-label="Subscribed event types" className="mt-3 flex flex-wrap gap-2">
-                {endpoint.eventTypes.map((type) => (
-                  <li key={type} className="rounded-md bg-accent px-2 py-1 font-mono text-xs text-link">
-                    {type}
-                  </li>
-                ))}
-              </ul>
-              <div className="mt-4 flex flex-wrap gap-2 border-t border-border pt-4">
+              <div className="flex flex-col items-start gap-3 sm:flex-row sm:justify-between">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="font-semibold break-all">{endpoint.name}</h2>
+                    <Badge variant={endpoint.isActive ? "success" : "muted"}>
+                      {endpoint.isActive ? "Active" : "Paused"}
+                    </Badge>
+                  </div>
+                  <p className="mt-2 font-mono text-sm break-all text-muted-foreground">{endpoint.url}</p>
+                </div>
                 <Button
+                  className="shrink-0"
                   onClick={() => sendTest(endpoint)}
                   busy={testing === endpoint.id}
                   disabled={!endpoint.isActive}
@@ -120,6 +119,15 @@ export function Endpoints() {
                   <Send size={15} aria-hidden />
                   Send test
                 </Button>
+              </div>
+              <ul aria-label="Subscribed event types" className="mt-3 flex flex-wrap gap-2">
+                {endpoint.eventTypes.map((type) => (
+                  <li key={type} className="rounded-md bg-accent px-2 py-1 font-mono text-xs text-link">
+                    {type}
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-4 flex flex-wrap gap-2 border-t border-border pt-4">
                 <Button variant="secondary" onClick={() => setDialog({ kind: "edit", endpoint })}>
                   Edit
                 </Button>
@@ -143,6 +151,7 @@ export function Endpoints() {
           endpoint={dialog.kind === "edit" ? dialog.endpoint : undefined}
           onClose={close}
           onSaved={(secret) => {
+            if (dialog.kind === "edit") toast.success("Endpoint updated");
             setDialog(secret ? { kind: "secret", secret } : undefined);
             reload();
           }}
@@ -156,6 +165,7 @@ export function Endpoints() {
           onClose={close}
           onConfirm={async () => {
             await api(`/endpoints/${dialog.endpoint.id}`, { method: "DELETE" });
+            toast.success("Endpoint deleted");
             close();
             reload();
           }}

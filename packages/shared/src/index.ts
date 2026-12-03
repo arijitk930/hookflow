@@ -158,6 +158,8 @@ export interface DeliverySummaryDto {
   attemptCount: number;
   maxAttempts: number;
   lastStatusCode: number | null;
+  /** Response time of the latest recorded attempt, when it received an HTTP response. */
+  lastResponseMs?: number | null;
   /** When the event was received: what the list is ordered and filtered by */
   createdAt: string;
 }

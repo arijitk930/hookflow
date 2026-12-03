@@ -94,7 +94,7 @@ function EventList({ type }: { type: string }) {
       <Card>
         <ul className="divide-y divide-border">
           {items.map((event) => (
-            <li key={event.id}>
+            <li key={event.id} className="motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200">
               <Link
                 href={routes.event(event.id)}
                 className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-4 hover:bg-muted/40"

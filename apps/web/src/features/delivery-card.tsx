@@ -2,6 +2,7 @@
 
 import { useCallback, useState, type ReactNode } from "react";
 import { RotateCcw } from "lucide-react";
+import { toast } from "sonner";
 import type { DeliveryAttemptDto, EventDeliveryDto } from "@hookflow/shared";
 import { api, errorMessage } from "@/lib/api";
 import { isOverdue, outcomeLabel, statusMeta } from "@/lib/delivery";
@@ -92,6 +93,7 @@ function Retry({ delivery, onRetried }: { delivery: EventDeliveryDto; onRetried:
     try {
       await api(`/deliveries/${delivery.id}/retry`, { method: "POST" });
       setRetried(delivery);
+      toast.success("Delivery retry queued");
     } catch (err) {
       setError(errorMessage(err));
     } finally {
