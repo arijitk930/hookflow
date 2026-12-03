@@ -1,11 +1,13 @@
 "use client";
 
+import { routes } from "@/lib/routes";
 import Link from "next/link";
 import { CheckCircle2, Circle } from "lucide-react";
 import type { ApiKeyDto, EndpointDto, EventSummaryDto, Page } from "@hookflow/shared";
 import { api } from "@/lib/api";
 import { useResource } from "@/lib/use-resource";
-import { Card, ErrorMessage, Loading } from "@/components/ui";
+import { Card } from "@/components/ui/card";
+import { ErrorMessage, Loading } from "@/components/common/states";
 
 const loadSetup = async (signal: AbortSignal) => {
   const [endpoints, keys, events] = await Promise.all([
@@ -34,7 +36,7 @@ export function SetupChecklist() {
             done={data.activeEndpoints > 0}
             title="Add an endpoint"
             detail={`${data.activeEndpoints} active`}
-            href="/endpoints"
+            href={routes.endpoints}
             link="Manage endpoints"
           >
             Choose the URL that receives webhooks and the event types it subscribes to.
@@ -44,7 +46,7 @@ export function SetupChecklist() {
             done={false}
             title="Send a test delivery"
             detail={data.hasEvents ? "No endpoint has received an event yet" : "No events yet"}
-            href="/endpoints"
+            href={routes.endpoints}
             link="Send a test from an endpoint"
           >
             Check that your receiver gets the request and verifies its signature.
@@ -53,14 +55,14 @@ export function SetupChecklist() {
             done={data.activeKeys > 0}
             title="Create an API key"
             detail={`${data.activeKeys} active`}
-            href="/settings"
+            href={routes.settings}
             link="Manage API keys"
           >
             Your application uses it to send events.
           </Step>
         </ol>
       )}
-      <p className="mt-8 text-sm text-slate-500">
+      <p className="mt-8 text-sm text-muted-foreground">
         Statistics appear here after your first delivery.
       </p>
     </>
@@ -90,14 +92,14 @@ function Step({
           size={22}
           aria-label={done ? "Done" : "To do"}
           role="img"
-          className={`mt-0.5 shrink-0 ${done ? "text-emerald-400" : "text-slate-600"}`}
+          className={`mt-0.5 shrink-0 ${done ? "text-success" : "text-muted-foreground"}`}
         />
         <div>
           <h2 className="font-semibold">{title}</h2>
-          <p className="mt-1 text-sm text-slate-400">{children}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{children}</p>
           <p className="mt-3 text-sm">
-            <span className="text-slate-500">{detail} · </span>
-            <Link href={href} className="font-medium text-violet-300 hover:underline">
+            <span className="text-muted-foreground">{detail} · </span>
+            <Link href={href} className="font-medium text-link hover:underline">
               {link}
             </Link>
           </p>

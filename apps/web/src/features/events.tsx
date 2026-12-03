@@ -1,21 +1,17 @@
 "use client";
 
+import { routes } from "@/lib/routes";
 import { useCallback, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { RefreshCw } from "lucide-react";
 import type { EventSummaryDto } from "@hookflow/shared";
 import { formatPreciseTime } from "@/lib/format";
 import { usePagedList } from "@/lib/use-paged-list";
-import {
-  Button,
-  Card,
-  EmptyState,
-  ErrorMessage,
-  Field,
-  LoadMore,
-  Loading,
-  PageHeader,
-} from "@/components/ui";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { EmptyState, ErrorMessage, LoadMore, Loading } from "@/components/common/states";
+import { Field } from "@/components/common/form-field";
+import { PageHeader } from "@/components/common/page-header";
 
 function eventsPath(type: string, cursor?: string): string {
   const query = new URLSearchParams();
@@ -82,7 +78,7 @@ function EventList({ type }: { type: string }) {
         ) : (
           <>
             Use <strong>Send test</strong> on an{" "}
-            <Link href="/endpoints" className="text-violet-300 hover:underline">
+            <Link href={routes.endpoints} className="text-link hover:underline">
               endpoint
             </Link>
             , or send one with an API key.
@@ -96,21 +92,21 @@ function EventList({ type }: { type: string }) {
     <div className="space-y-4">
       {error && <ErrorMessage onRetry={reload}>{error}</ErrorMessage>}
       <Card>
-        <ul className="divide-y divide-white/6">
+        <ul className="divide-y divide-border">
           {items.map((event) => (
             <li key={event.id}>
               <Link
-                href={`/events/${event.id}`}
-                className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-4 hover:bg-white/3"
+                href={routes.event(event.id)}
+                className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-4 hover:bg-muted/40"
               >
                 <span className="min-w-0 flex-1">
                   <span className="block font-mono text-sm break-all">{event.type}</span>
-                  <span className="mt-1 block font-mono text-xs break-all text-slate-500">{event.id}</span>
+                  <span className="mt-1 block font-mono text-xs break-all text-muted-foreground">{event.id}</span>
                 </span>
-                <span className="text-sm text-slate-400">
+                <span className="text-sm text-muted-foreground">
                   {event.deliveryCount} {event.deliveryCount === 1 ? "delivery" : "deliveries"}
                 </span>
-                <span className="text-sm text-slate-500">{formatPreciseTime(event.createdAt)}</span>
+                <span className="text-sm text-muted-foreground">{formatPreciseTime(event.createdAt)}</span>
               </Link>
             </li>
           ))}

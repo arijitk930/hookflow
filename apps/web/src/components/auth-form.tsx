@@ -1,11 +1,16 @@
 "use client";
 
+import { routes } from "@/lib/routes";
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { Webhook } from "lucide-react";
+import { Logo } from "@/components/logo";
+import { ThemeToggle } from "@/components/theme-toggle";
 import type { UserDto } from "@hookflow/shared";
 import { ApiError, api, errorMessage } from "@/lib/api";
-import { Button, Card, ErrorMessage, Field } from "./ui";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { ErrorMessage } from "@/components/common/states";
+import { Field } from "@/components/common/form-field";
 
 const copy = {
   login: {
@@ -29,7 +34,7 @@ export function AuthForm({ mode }: { mode: keyof typeof copy }) {
   useEffect(() => {
     const controller = new AbortController();
     api<UserDto>("/auth/me", { signal: controller.signal })
-      .then(() => window.location.replace("/"))
+      .then(() => window.location.replace(routes.dashboard))
       .catch(() => undefined);
     return () => controller.abort();
   }, []);
@@ -45,8 +50,7 @@ export function AuthForm({ mode }: { mode: keyof typeof copy }) {
         body: { email: form.get("email"), password: form.get("password") },
       });
       // A full load, so nothing from a previous account stays in memory
-      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-      window.location.assign("/");
+      window.location.assign(routes.dashboard);
     } catch (err) {
       setError(err instanceof ApiError ? err : errorMessage(err));
       setBusy(false);
@@ -60,13 +64,13 @@ export function AuthForm({ mode }: { mode: keyof typeof copy }) {
     emailError || passwordError ? undefined : typeof error === "string" ? error : error?.message;
 
   return (
-    <main className="flex min-h-screen items-center justify-center p-4">
+    <main className="relative flex min-h-screen items-center justify-center p-4">
+      <ThemeToggle className="absolute top-4 right-4" />
       <div className="w-full max-w-sm">
-        <div className="mb-8 flex items-center justify-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-violet-500 text-white">
-            <Webhook size={22} aria-hidden />
-          </div>
-          <p className="text-xl font-semibold tracking-tight">HookFlow</p>
+        <div className="mb-8 flex justify-center">
+          <Link href={routes.home} aria-label="HookFlow home">
+            <Logo />
+          </Link>
         </div>
         <Card className="p-6">
           <h1 className="mb-5 text-lg font-semibold">{text.title}</h1>
@@ -97,9 +101,9 @@ export function AuthForm({ mode }: { mode: keyof typeof copy }) {
             </Button>
           </form>
         </Card>
-        <p className="mt-5 text-center text-sm text-slate-400">
+        <p className="mt-5 text-center text-sm text-muted-foreground">
           {text.other.text}{" "}
-          <Link href={text.other.href} className="font-medium text-violet-300 hover:underline">
+          <Link href={text.other.href} className="font-medium text-link hover:underline">
             {text.other.label}
           </Link>
         </p>

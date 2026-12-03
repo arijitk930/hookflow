@@ -1,5 +1,6 @@
 "use client";
 
+import { routes } from "@/lib/routes";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Plus, Send } from "lucide-react";
@@ -7,16 +8,12 @@ import type { EndpointDto, EndpointWithSecretDto, TestDeliveryResponse } from "@
 import { api, errorMessage } from "@/lib/api";
 import { useResource } from "@/lib/use-resource";
 import { SecretDialog } from "@/components/secret-dialog";
-import {
-  Badge,
-  Button,
-  Card,
-  ConfirmDialog,
-  EmptyState,
-  ErrorMessage,
-  Loading,
-  PageHeader,
-} from "@/components/ui";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { ConfirmDialog } from "@/components/common/confirm-dialog";
+import { EmptyState, ErrorMessage, Loading } from "@/components/common/states";
+import { PageHeader } from "@/components/common/page-header";
 import { EndpointForm } from "./endpoint-form";
 
 const loadEndpoints = (signal: AbortSignal) => api<EndpointDto[]>("/endpoints", { signal });
@@ -46,7 +43,7 @@ export function Endpoints() {
       const { eventId } = await api<TestDeliveryResponse>(`/endpoints/${endpoint.id}/test`, {
         method: "POST",
       });
-      router.push(`/events/${eventId}`);
+      router.push(routes.event(eventId));
     } catch (err) {
       setActionError(errorMessage(err));
     } finally {
@@ -101,19 +98,19 @@ export function Endpoints() {
             <article aria-label={endpoint.name}>
               <div className="flex flex-wrap items-center gap-3">
                 <h2 className="font-semibold break-all">{endpoint.name}</h2>
-                <Badge tone={endpoint.isActive ? "success" : "muted"}>
+                <Badge variant={endpoint.isActive ? "success" : "muted"}>
                   {endpoint.isActive ? "Active" : "Paused"}
                 </Badge>
               </div>
-              <p className="mt-2 font-mono text-sm break-all text-slate-400">{endpoint.url}</p>
+              <p className="mt-2 font-mono text-sm break-all text-muted-foreground">{endpoint.url}</p>
               <ul aria-label="Subscribed event types" className="mt-3 flex flex-wrap gap-2">
                 {endpoint.eventTypes.map((type) => (
-                  <li key={type} className="rounded-md bg-violet-500/10 px-2 py-1 font-mono text-xs text-violet-200">
+                  <li key={type} className="rounded-md bg-accent px-2 py-1 font-mono text-xs text-link">
                     {type}
                   </li>
                 ))}
               </ul>
-              <div className="mt-4 flex flex-wrap gap-2 border-t border-white/8 pt-4">
+              <div className="mt-4 flex flex-wrap gap-2 border-t border-border pt-4">
                 <Button
                   onClick={() => sendTest(endpoint)}
                   busy={testing === endpoint.id}

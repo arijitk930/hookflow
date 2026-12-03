@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { Check, Copy } from "lucide-react";
-import { Button, Modal } from "./ui";
+import { Button } from "@/components/ui/button";
+import { Modal } from "@/components/common/modal";
 
 /** Shows a secret the API will never return again. Kept in memory only. */
 export function SecretDialog({
@@ -29,14 +30,14 @@ export function SecretDialog({
 
   return (
     <Modal title={title}>
-      <p className="text-sm text-amber-200">
+      <p className="text-sm text-warning">
         Copy it now. For security it is shown only once and can&apos;t be retrieved later.
       </p>
-      <p className="mt-4 mb-1.5 text-sm font-medium text-slate-300">{label}</p>
-      <code className="block rounded-lg border border-white/12 bg-[#0b1020] p-3 font-mono text-sm break-all select-all">
+      <p className="mt-4 mb-1.5 text-sm font-medium text-foreground">{label}</p>
+      <code className="block rounded-lg border border-border bg-background p-3 font-mono text-sm break-all select-all">
         {secret}
       </code>
-      <p role="status" className="mt-2 min-h-5 text-xs text-slate-400">
+      <p role="status" className="mt-2 min-h-5 text-xs text-muted-foreground">
         {copy === "copied" && "Copied to the clipboard."}
         {copy === "failed" && "Copying was blocked. Select the text and copy it yourself."}
       </p>

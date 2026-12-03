@@ -1,5 +1,6 @@
 "use client";
 
+import { routes } from "@/lib/routes";
 import { useCallback, useEffect } from "react";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
@@ -8,7 +9,8 @@ import { api } from "@/lib/api";
 import { pollDelay } from "@/lib/delivery";
 import { formatPreciseTime } from "@/lib/format";
 import { useResource } from "@/lib/use-resource";
-import { Card, ErrorMessage, Loading } from "@/components/ui";
+import { Card } from "@/components/ui/card";
+import { ErrorMessage, Loading } from "@/components/common/states";
 import { DeliveryCard, Payload } from "./delivery-card";
 
 export function EventDetail({ id }: { id: string }) {
@@ -31,7 +33,7 @@ export function EventDetail({ id }: { id: string }) {
   }, [data, settled, reload]);
 
   const back = (
-    <Link href="/events" className="mb-5 inline-flex items-center gap-2 text-sm text-slate-400 hover:text-slate-100">
+    <Link href={routes.events} className="mb-5 inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
       <ArrowLeft size={15} aria-hidden />
       All events
     </Link>
@@ -51,7 +53,7 @@ export function EventDetail({ id }: { id: string }) {
     <>
       {back}
       <h1 className="font-mono text-2xl font-semibold break-all">{event.type}</h1>
-      <p className="mt-2 text-sm break-all text-slate-400">
+      <p className="mt-2 text-sm break-all text-muted-foreground">
         {formatPreciseTime(event.createdAt)} · <span className="font-mono">{event.id}</span>
       </p>
 
@@ -60,7 +62,7 @@ export function EventDetail({ id }: { id: string }) {
 
         <h2 className="font-semibold">Deliveries</h2>
         {event.deliveries.length === 0 && (
-          <Card className="p-5 text-sm text-slate-400">
+          <Card className="p-5 text-sm text-muted-foreground">
             No active endpoint was subscribed to this event type, so nothing was sent.
           </Card>
         )}
@@ -69,7 +71,7 @@ export function EventDetail({ id }: { id: string }) {
             key={delivery.id}
             delivery={delivery}
             title={
-              <Link href={`/deliveries/${delivery.id}`} className="hover:text-violet-300 hover:underline">
+              <Link href={routes.delivery(delivery.id)} className="hover:text-link hover:underline">
                 {delivery.endpointName}
               </Link>
             }

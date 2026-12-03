@@ -1,5 +1,6 @@
 "use client";
 
+import { routes } from "@/lib/routes";
 import { useCallback, useEffect } from "react";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
@@ -8,7 +9,7 @@ import { api } from "@/lib/api";
 import { pollDelay } from "@/lib/delivery";
 import { formatPreciseTime } from "@/lib/format";
 import { useResource } from "@/lib/use-resource";
-import { ErrorMessage, Loading } from "@/components/ui";
+import { ErrorMessage, Loading } from "@/components/common/states";
 import { DeliveryCard, Payload } from "./delivery-card";
 
 export function DeliveryDetail({ id }: { id: string }) {
@@ -33,7 +34,7 @@ export function DeliveryDetail({ id }: { id: string }) {
   }, [data, settled, reload]);
 
   const back = (
-    <Link href="/deliveries" className="mb-5 inline-flex items-center gap-2 text-sm text-slate-400 hover:text-slate-100">
+    <Link href={routes.deliveries} className="mb-5 inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
       <ArrowLeft size={15} aria-hidden />
       All deliveries
     </Link>
@@ -53,11 +54,11 @@ export function DeliveryDetail({ id }: { id: string }) {
     <>
       {back}
       <h1 className="font-mono text-2xl font-semibold break-all">{delivery.eventType}</h1>
-      <p className="mt-2 text-sm break-all text-slate-400">
+      <p className="mt-2 text-sm break-all text-muted-foreground">
         {formatPreciseTime(delivery.createdAt)} · <span className="font-mono">{delivery.id}</span>
       </p>
       <p className="mt-2 text-sm">
-        <Link href={`/events/${delivery.eventId}`} className="text-violet-300 hover:underline">
+        <Link href={routes.event(delivery.eventId)} className="text-link hover:underline">
           View the event and its other deliveries
         </Link>
       </p>

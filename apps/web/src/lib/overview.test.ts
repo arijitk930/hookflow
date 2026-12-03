@@ -17,7 +17,7 @@ describe("deliveriesLink", () => {
     const link = deliveriesLink(range, { status: "FAILED" });
     const [path, query] = link.split("?");
 
-    expect(path).toBe("/deliveries");
+    expect(path).toBe("/dashboard/deliveries");
     expect(parseDeliveryFilters(new URLSearchParams(query))).toEqual({
       status: "FAILED",
       from: "2026-11-25",
@@ -27,7 +27,7 @@ describe("deliveriesLink", () => {
 
   it("can narrow to one endpoint", () => {
     expect(deliveriesLink(range, { endpointId: "abc" })).toBe(
-      "/deliveries?endpointId=abc&from=2026-11-25&to=2026-12-01"
+      "/dashboard/deliveries?endpointId=abc&from=2026-11-25&to=2026-12-01"
     );
   });
 });

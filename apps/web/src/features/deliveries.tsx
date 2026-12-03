@@ -1,5 +1,6 @@
 "use client";
 
+import { routes } from "@/lib/routes";
 import { Suspense, useCallback, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -16,17 +17,11 @@ import {
 } from "@/lib/delivery-filters";
 import { usePagedList } from "@/lib/use-paged-list";
 import { useResource } from "@/lib/use-resource";
-import {
-  Button,
-  Card,
-  EmptyState,
-  ErrorMessage,
-  Field,
-  LoadMore,
-  Loading,
-  PageHeader,
-  SelectField,
-} from "@/components/ui";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { EmptyState, ErrorMessage, LoadMore, Loading } from "@/components/common/states";
+import { Field, SelectField } from "@/components/common/form-field";
+import { PageHeader } from "@/components/common/page-header";
 import { DeliveryRow } from "./delivery-row";
 
 export function Deliveries() {
@@ -88,7 +83,7 @@ function FilterForm({ filters, onApply }: { filters: DeliveryFilters; onApply: (
         )
       )
     );
-    router.push(next ? `/deliveries?${next}` : "/deliveries");
+    router.push(next ? `${routes.deliveries}?${next}` : routes.deliveries);
     onApply();
   }
 
@@ -153,7 +148,7 @@ function FilterForm({ filters, onApply }: { filters: DeliveryFilters; onApply: (
           Apply filters
         </Button>
         {filterQuery(filters) && (
-          <Link href="/deliveries" className="py-2 text-sm text-violet-300 hover:underline">
+          <Link href={routes.deliveries} className="py-2 text-sm text-link hover:underline">
             Clear
           </Link>
         )}
@@ -188,7 +183,7 @@ function DeliveryList({ query }: { query: string }) {
         ) : (
           <>
             Use <strong>Send test</strong> on an{" "}
-            <Link href="/endpoints" className="text-violet-300 hover:underline">
+            <Link href={routes.endpoints} className="text-link hover:underline">
               endpoint
             </Link>
             , or send an event it subscribes to.
@@ -202,7 +197,7 @@ function DeliveryList({ query }: { query: string }) {
     <div className="space-y-4">
       {error && <ErrorMessage onRetry={reload}>{error}</ErrorMessage>}
       <Card>
-        <ul aria-label="Deliveries" className="divide-y divide-white/6">
+        <ul aria-label="Deliveries" className="divide-y divide-border">
           {items.map((delivery) => (
             <DeliveryRow key={delivery.id} delivery={delivery} />
           ))}

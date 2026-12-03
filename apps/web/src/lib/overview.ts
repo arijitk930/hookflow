@@ -1,3 +1,4 @@
+import { routes } from "./routes";
 import type { EndpointHealth, OverviewDto } from "@hookflow/shared";
 import { filterQuery, type DeliveryFilters } from "./delivery-filters";
 
@@ -22,7 +23,7 @@ export function deliveriesLink(
   { from, to }: OverviewDto["range"],
   filters: Pick<DeliveryFilters, "status" | "endpointId"> = {}
 ): string {
-  return `/deliveries?${filterQuery({ ...filters, from, to })}`;
+  return `${routes.deliveries}?${filterQuery({ ...filters, from, to })}`;
 }
 
 const count = new Intl.NumberFormat();

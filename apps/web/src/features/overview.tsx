@@ -1,5 +1,6 @@
 "use client";
 
+import { routes } from "@/lib/routes";
 import { useCallback, useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
@@ -23,7 +24,11 @@ import {
   type Range,
 } from "@/lib/overview";
 import { useResource } from "@/lib/use-resource";
-import { Badge, Button, Card, ErrorMessage, Loading, PageHeader } from "@/components/ui";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { ErrorMessage, Loading } from "@/components/common/states";
+import { PageHeader } from "@/components/common/page-header";
 import { DeliveryRow } from "./delivery-row";
 import { SetupChecklist } from "./setup-checklist";
 import { VolumeChart } from "./volume-chart";
@@ -86,12 +91,12 @@ export function Overview() {
                   type="button"
                   aria-pressed={days === range}
                   onClick={() => setDays(range)}
-                  className="rounded-lg border border-white/12 px-3 py-1.5 text-sm text-slate-400 hover:bg-white/5 aria-pressed:border-violet-400/60 aria-pressed:bg-violet-400/10 aria-pressed:text-slate-100"
+                  className="rounded-lg border border-border px-3 py-1.5 text-sm text-muted-foreground hover:bg-muted aria-pressed:border-primary/60 aria-pressed:bg-accent aria-pressed:text-foreground"
                 >
                   Last {range} days
                 </button>
               ))}
-              <p className="text-xs text-slate-500 sm:ml-2">
+              <p className="text-xs text-muted-foreground sm:ml-2">
                 Events received in this period, including today
               </p>
             </div>
@@ -107,13 +112,13 @@ export function Overview() {
               title="Recent deliveries"
               note="The latest, whatever the period"
               action={
-                <Link href="/deliveries" className="text-sm text-violet-300 hover:underline">
+                <Link href={routes.deliveries} className="text-sm text-link hover:underline">
                   View all
                 </Link>
               }
             >
               <Card>
-                <ul aria-label="Recent deliveries" className="divide-y divide-white/6">
+                <ul aria-label="Recent deliveries" className="divide-y divide-border">
                   {data.recent.map((delivery) => (
                     <DeliveryRow key={delivery.id} delivery={delivery} />
                   ))}
@@ -158,7 +163,7 @@ function Statistics({ stats }: { stats: OverviewDto }) {
           {formatCount(response.answeredAttempts)} answered{" "}
           {response.answeredAttempts === 1 ? "attempt" : "attempts"}
           {missed > 0 && (
-            <span className="mt-1 block text-amber-300">
+            <span className="mt-1 block text-warning">
               {formatCount(missed)} {missed === 1 ? "attempt" : "attempts"} got no response
             </span>
           )}
@@ -170,7 +175,7 @@ function Statistics({ stats }: { stats: OverviewDto }) {
           {totals.total ? (
             <VolumeChart volume={volume} />
           ) : (
-            <p className="py-8 text-center text-sm text-slate-400">
+            <p className="py-8 text-center text-sm text-muted-foreground">
               No deliveries in the last {range.days} days.
             </p>
           )}
@@ -180,22 +185,22 @@ function Statistics({ stats }: { stats: OverviewDto }) {
       <Section title="Endpoint health">
         <Card>
           {endpoints.length ? (
-            <ul aria-label="Endpoint health" className="divide-y divide-white/6">
+            <ul aria-label="Endpoint health" className="divide-y divide-border">
               {endpoints.map((endpoint) => (
                 <li key={endpoint.id}>
                   <Link
                     href={deliveriesLink(range, { endpointId: endpoint.id })}
-                    className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-4 hover:bg-white/3"
+                    className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-4 hover:bg-muted/40"
                   >
                     <span className="w-full min-w-0 text-sm font-medium break-all sm:w-auto sm:flex-1">
                       {endpoint.name}
                     </span>
                     <HealthBadge health={endpoint.health} />
-                    <span className="text-sm text-slate-400">
+                    <span className="text-sm text-muted-foreground">
                       {formatCount(endpoint.succeeded)} succeeded · {formatCount(endpoint.failed)}{" "}
                       failed · {formatCount(endpoint.inProgress)} in progress
                     </span>
-                    <span className="text-sm text-slate-500">
+                    <span className="text-sm text-muted-foreground">
                       {endpoint.averageResponseMs === null
                         ? "No response time"
                         : `${formatDuration(endpoint.averageResponseMs)} average`}
@@ -205,16 +210,16 @@ function Statistics({ stats }: { stats: OverviewDto }) {
               ))}
             </ul>
           ) : (
-            <p className="px-5 py-8 text-center text-sm text-slate-400">
+            <p className="px-5 py-8 text-center text-sm text-muted-foreground">
               You have no endpoints.{" "}
-              <Link href="/endpoints" className="text-violet-300 hover:underline">
+              <Link href={routes.endpoints} className="text-link hover:underline">
                 Add one
               </Link>
               .
             </p>
           )}
         </Card>
-        <p className="mt-2 text-xs text-slate-500">
+        <p className="mt-2 text-xs text-muted-foreground">
           Of finished deliveries, healthy means 95% or more succeeded, degraded 50% or more, and
           failing less than that.
         </p>
@@ -237,13 +242,13 @@ function Stat({
 }) {
   return (
     <Card className="p-5">
-      <dt className="text-sm text-slate-400">{label}</dt>
+      <dt className="text-sm text-muted-foreground">{label}</dt>
       <dd className="mt-2 text-3xl font-semibold">
         {href ? (
           <Link
             href={href}
             aria-label={`${label}: ${value}. View these deliveries`}
-            className="underline decoration-violet-400/50 decoration-2 underline-offset-4 hover:text-violet-200"
+            className="underline decoration-primary/50 decoration-2 underline-offset-4 hover:text-link"
           >
             {value}
           </Link>
@@ -251,7 +256,7 @@ function Stat({
           value
         )}
       </dd>
-      <dd className="mt-2 text-xs text-slate-500">{children}</dd>
+      <dd className="mt-2 text-xs text-muted-foreground">{children}</dd>
     </Card>
   );
 }
@@ -268,7 +273,7 @@ const healthIcons = {
 function HealthBadge({ health }: { health: EndpointHealth }) {
   const Icon = healthIcons[health];
   return (
-    <Badge tone={healthMeta[health].tone}>
+    <Badge variant={healthMeta[health].tone}>
       <Icon size={13} className="mr-1.5 self-center" aria-hidden />
       {healthMeta[health].label}
     </Badge>
@@ -290,7 +295,7 @@ function Section({
     <section aria-label={title}>
       <div className="mb-3 flex flex-wrap items-baseline gap-x-3">
         <h2 className="font-semibold">{title}</h2>
-        {note && <p className="text-xs text-slate-500">{note}</p>}
+        {note && <p className="text-xs text-muted-foreground">{note}</p>}
         {action && <div className="ml-auto">{action}</div>}
       </div>
       {children}

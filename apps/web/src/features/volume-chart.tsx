@@ -22,9 +22,9 @@ type Day = OverviewDto["volume"][number];
  * colour is never the only way to tell the series apart.
  */
 const SERIES = [
-  { key: "succeeded", label: "Succeeded", color: "#0e9f8e" },
-  { key: "inProgress", label: "In progress", color: "#a371f7" },
-  { key: "failed", label: "Failed", color: "#e5484d" },
+  { key: "succeeded", label: "Succeeded", color: "var(--chart-1)" },
+  { key: "inProgress", label: "In progress", color: "var(--chart-2)" },
+  { key: "failed", label: "Failed", color: "var(--chart-3)" },
 ] as const;
 
 type Key = (typeof SERIES)[number]["key"];
@@ -32,7 +32,7 @@ type Key = (typeof SERIES)[number]["key"];
 const MAX_BAR = 24;
 const GAP = 2;
 const CORNER = 4;
-const AXIS_TEXT = { fill: "#94a3b8", fontSize: 12 };
+const AXIS_TEXT = { fill: "var(--muted-foreground)", fontSize: 12 };
 
 const compact = new Intl.NumberFormat(undefined, { notation: "compact" });
 
@@ -65,13 +65,13 @@ function DayTooltip({ active, payload }: TooltipContentProps) {
   if (!active || !day) return null;
 
   return (
-    <div className="rounded-lg border border-white/12 bg-[#0b1020] px-3 py-2 text-xs shadow-xl">
-      <p className="mb-1.5 text-slate-400">{formatDay(day.date)}</p>
+    <div className="rounded-lg border border-border bg-background px-3 py-2 text-xs shadow-xl">
+      <p className="mb-1.5 text-muted-foreground">{formatDay(day.date)}</p>
       {SERIES.map(({ key, label, color }) => (
         <p key={key} className="flex items-center gap-2 py-0.5">
           <span className="h-0.5 w-3" style={{ background: color }} aria-hidden />
-          <span className="font-semibold text-slate-100">{formatCount(day[key])}</span>
-          <span className="text-slate-400">{label}</span>
+          <span className="font-semibold text-foreground">{formatCount(day[key])}</span>
+          <span className="text-muted-foreground">{label}</span>
         </p>
       ))}
     </div>
@@ -84,7 +84,7 @@ export function VolumeChart({ volume }: { volume: Day[] }) {
     <>
       <ul aria-label="Legend" className="mb-4 flex flex-wrap gap-x-5 gap-y-1">
         {SERIES.map(({ key, label, color }) => (
-          <li key={key} className="flex items-center gap-2 text-xs text-slate-400">
+          <li key={key} className="flex items-center gap-2 text-xs text-muted-foreground">
             <span className="h-2.5 w-2.5 rounded-sm" style={{ background: color }} aria-hidden />
             {label}
           </li>
@@ -98,13 +98,13 @@ export function VolumeChart({ volume }: { volume: Day[] }) {
             margin={{ top: 4, right: 4, bottom: 0, left: 0 }}
             title="Deliveries per day"
           >
-            <CartesianGrid vertical={false} stroke="#ffffff14" />
+            <CartesianGrid vertical={false} stroke="var(--border)" />
             <XAxis
               dataKey="date"
               tickFormatter={formatDay}
               tick={AXIS_TEXT}
               tickLine={false}
-              axisLine={{ stroke: "#ffffff29" }}
+              axisLine={{ stroke: "var(--border)" }}
               minTickGap={16}
             />
             <YAxis
@@ -115,7 +115,7 @@ export function VolumeChart({ volume }: { volume: Day[] }) {
               axisLine={false}
               width={40}
             />
-            <Tooltip content={DayTooltip} cursor={{ fill: "#ffffff0d", stroke: "none" }} isAnimationActive={false} />
+            <Tooltip content={DayTooltip} cursor={{ fill: "var(--muted)", fillOpacity: 0.5, stroke: "none" }} isAnimationActive={false} />
             {SERIES.map(({ key, label }, index) => (
               <Bar
                 key={key}
@@ -132,11 +132,11 @@ export function VolumeChart({ volume }: { volume: Day[] }) {
       </div>
 
       <details className="mt-4 text-sm">
-        <summary className="cursor-pointer text-violet-300">Show as table</summary>
+        <summary className="cursor-pointer text-link">Show as table</summary>
         <div className="mt-3 overflow-x-auto">
           <table className="w-full text-left tabular-nums">
             <caption className="sr-only">Deliveries per day</caption>
-            <thead className="text-xs text-slate-500">
+            <thead className="text-xs text-muted-foreground">
               <tr>
                 <th scope="col" className="py-1.5 pr-3 font-medium">
                   Day
@@ -148,10 +148,10 @@ export function VolumeChart({ volume }: { volume: Day[] }) {
                 ))}
               </tr>
             </thead>
-            <tbody className="divide-y divide-white/6">
+            <tbody className="divide-y divide-border">
               {volume.map((day) => (
                 <tr key={day.date}>
-                  <th scope="row" className="py-1.5 pr-3 font-normal text-slate-400">
+                  <th scope="row" className="py-1.5 pr-3 font-normal text-muted-foreground">
                     {formatDay(day.date)}
                   </th>
                   {SERIES.map(({ key }) => (

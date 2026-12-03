@@ -6,17 +6,13 @@ import { ApiError, api, errorMessage } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
 import { useResource } from "@/lib/use-resource";
 import { SecretDialog } from "@/components/secret-dialog";
-import {
-  Badge,
-  Button,
-  Card,
-  ConfirmDialog,
-  EmptyState,
-  ErrorMessage,
-  Field,
-  Loading,
-  PageHeader,
-} from "@/components/ui";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { ConfirmDialog } from "@/components/common/confirm-dialog";
+import { EmptyState, ErrorMessage, Loading } from "@/components/common/states";
+import { Field } from "@/components/common/form-field";
+import { PageHeader } from "@/components/common/page-header";
 
 const loadKeys = (signal: AbortSignal) => api<ApiKeyDto[]>("/api-keys", { signal });
 
@@ -106,7 +102,7 @@ export function ApiKeys() {
           <Card className="relative overflow-x-auto">
             <table className="w-full min-w-140 text-left text-sm">
               <caption className="sr-only">Your API keys</caption>
-              <thead className="text-xs text-slate-500">
+              <thead className="text-xs text-muted-foreground">
                 <tr>
                   {["Name", "Key", "Created", "Last used", "Status"].map((heading) => (
                     <th key={heading} scope="col" className="px-5 py-3 font-medium">
@@ -118,19 +114,19 @@ export function ApiKeys() {
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/6">
+              <tbody className="divide-y divide-border">
                 {keys.map((key) => (
                   <tr key={key.id}>
                     <th scope="row" className="px-5 py-4 font-medium break-all">
                       {key.name}
                     </th>
-                    <td className="px-5 py-4 font-mono text-xs whitespace-nowrap text-slate-400">
+                    <td className="px-5 py-4 font-mono text-xs whitespace-nowrap text-muted-foreground">
                       {key.prefix}…
                     </td>
-                    <td className="px-5 py-4 text-slate-400">{formatDateTime(key.createdAt)}</td>
-                    <td className="px-5 py-4 text-slate-400">{formatDateTime(key.lastUsedAt)}</td>
+                    <td className="px-5 py-4 text-muted-foreground">{formatDateTime(key.createdAt)}</td>
+                    <td className="px-5 py-4 text-muted-foreground">{formatDateTime(key.lastUsedAt)}</td>
                     <td className="px-5 py-4">
-                      <Badge tone={key.revokedAt ? "muted" : "success"}>
+                      <Badge variant={key.revokedAt ? "muted" : "success"}>
                         {key.revokedAt ? "Revoked" : "Active"}
                       </Badge>
                     </td>

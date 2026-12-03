@@ -54,7 +54,7 @@ flowchart LR
 
 | Path | Contents |
 |---|---|
-| `apps/web` | Dashboard (Next.js App Router) |
+| `apps/web` | Landing page and dashboard (Next.js App Router, Tailwind, shadcn/ui) |
 | `apps/api` | REST API (Express) |
 | `apps/worker` | Delivery worker, recovery sweep, sample receiver |
 | `packages/db` | Prisma schema, migrations and client |
@@ -142,7 +142,8 @@ pnpm --filter @hookflow/worker dev
 pnpm dev                              # dashboard: http://localhost:3001
 ```
 
-Open the dashboard at `localhost`, not `127.0.0.1`: the API only accepts browser
+The landing page is at `/` and the signed-in dashboard under `/dashboard`. Open the app at
+`localhost`, not `127.0.0.1`: the API only accepts browser
 requests from `WEB_ORIGIN`. To point the dashboard at a different API address, set
 `NEXT_PUBLIC_API_URL` in `apps/web/.env.local`.
 
@@ -413,6 +414,14 @@ pnpm --filter @hookflow/worker learn:stalled     # what happens when a worker di
 pnpm --filter @hookflow/worker learn:scheduler   # repeating jobs
 ```
 
+## Interface
+
+The web app uses [shadcn/ui](https://ui.shadcn.com) components (Radix primitives) styled
+with Tailwind CSS. Colours come from theme tokens in `apps/web/src/app/globals.css`, with
+a dark theme by default and a light theme behind a toggle. Animations use the `motion`
+library and stop for visitors who prefer reduced motion. The animated preview on the
+landing page is an illustration with made-up names, not live data.
+
 ## Known limitations
 
 - Rate limits are held in memory, so they apply per API process.
@@ -420,6 +429,7 @@ pnpm --filter @hookflow/worker learn:scheduler   # repeating jobs
 - Large backlogs are recovered 100 deliveries of each kind per sweep.
 - The session cookie requires the dashboard and API to be on the same site.
 - There is no password reset.
+- The light theme's chart colours have not yet been checked as thoroughly as the dark theme's.
 
 ## Project status
 

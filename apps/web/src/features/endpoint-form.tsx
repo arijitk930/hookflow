@@ -4,7 +4,10 @@ import { useState, type FormEvent } from "react";
 import type { EndpointDto, EndpointWithSecretDto } from "@hookflow/shared";
 import { ApiError, api, errorMessage } from "@/lib/api";
 import { parseEventTypes } from "@/lib/format";
-import { Button, ErrorMessage, Field, Modal } from "@/components/ui";
+import { Button } from "@/components/ui/button";
+import { ErrorMessage } from "@/components/common/states";
+import { Field } from "@/components/common/form-field";
+import { Modal } from "@/components/common/modal";
 
 /** Creates an endpoint, or edits `endpoint` when given. */
 export function EndpointForm({

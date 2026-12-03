@@ -7,12 +7,15 @@ import { api, errorMessage } from "@/lib/api";
 import { isOverdue, outcomeLabel, statusMeta } from "@/lib/delivery";
 import { formatPreciseTime } from "@/lib/format";
 import { useResource } from "@/lib/use-resource";
-import { Badge, Button, Card, ErrorMessage, Loading } from "@/components/ui";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { ErrorMessage, Loading } from "@/components/common/states";
 
 export function Payload({ payload }: { payload: Record<string, unknown> }) {
   return (
     <Card>
-      <pre tabIndex={0} aria-label="Event payload" className="max-h-96 overflow-auto p-5 font-mono text-xs leading-5 text-slate-300">
+      <pre tabIndex={0} aria-label="Event payload" className="max-h-96 overflow-auto p-5 font-mono text-xs leading-5 text-foreground">
         {JSON.stringify(payload, null, 2)}
       </pre>
     </Card>
@@ -41,25 +44,25 @@ export function DeliveryCard({
           <h3 id={headingId} className="font-semibold break-all">
             {title}
           </h3>
-          {delivery.endpointDeleted && <Badge tone="muted">Endpoint deleted</Badge>}
+          {delivery.endpointDeleted && <Badge variant="muted">Endpoint deleted</Badge>}
           <span role="status">
-            <Badge tone={status.tone}>{status.label}</Badge>
+            <Badge variant={status.tone}>{status.label}</Badge>
           </span>
-          <span className="text-sm text-slate-500 sm:ml-auto">
+          <span className="text-sm text-muted-foreground sm:ml-auto">
             {delivery.attemptCount} of {delivery.maxAttempts} attempts
           </span>
         </div>
 
         {delivery.lastError && delivery.status !== "SUCCEEDED" && (
-          <p className="mt-3 text-sm break-words text-rose-300">{delivery.lastError}</p>
+          <p className="mt-3 text-sm break-words text-destructive">{delivery.lastError}</p>
         )}
         {delivery.status === "RETRYING" && delivery.nextAttemptAt && (
-          <p className="mt-2 text-sm text-slate-400">
+          <p className="mt-2 text-sm text-muted-foreground">
             Next attempt: {formatPreciseTime(delivery.nextAttemptAt)}
           </p>
         )}
         {isOverdue(delivery, loadedAt) && (
-          <p className="mt-3 rounded-lg border border-amber-400/20 bg-amber-400/6 p-3 text-sm text-amber-200">
+          <p className="mt-3 rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm text-warning">
             This should have been sent by now. Check that the worker is running: it queues missed
             deliveries again, usually within about a minute.
           </p>
@@ -112,7 +115,7 @@ function Retry({ delivery, onRetried }: { delivery: EventDeliveryDto; onRetried:
           Retry
         </Button>
         {blocked && (
-          <p id={reasonId} className="text-sm text-slate-400">
+          <p id={reasonId} className="text-sm text-muted-foreground">
             {blocked}
           </p>
         )}
@@ -138,31 +141,31 @@ function Attempts({ deliveryId, count }: { deliveryId: string; count: number }) 
   const { data: attempts, error, reload } = useResource(load);
 
   return (
-    <div className="mt-4 border-t border-white/8 pt-2">
+    <div className="mt-4 border-t border-border pt-2">
       {error && <ErrorMessage onRetry={reload}>{error}</ErrorMessage>}
       {!attempts && !error && <Loading label="Loading attempts…" />}
-      <ol aria-label="Attempts" className="divide-y divide-white/6">
+      <ol aria-label="Attempts" className="divide-y divide-border">
         {attempts?.map((attempt) => (
           <li key={attempt.id} className="py-3 text-sm">
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
               <span className="font-medium">Attempt {attempt.attemptNumber}</span>
-              <Badge tone={attempt.outcome === "SUCCESS" ? "success" : "danger"}>
+              <Badge variant={attempt.outcome === "SUCCESS" ? "success" : "danger"}>
                 {outcomeLabel[attempt.outcome]}
               </Badge>
               {attempt.statusCode !== null && (
-                <span className="font-mono text-xs text-slate-300">HTTP {attempt.statusCode}</span>
+                <span className="font-mono text-xs text-foreground">HTTP {attempt.statusCode}</span>
               )}
-              <span className="text-slate-400">{attempt.durationMs} ms</span>
-              <span className="text-slate-500 sm:ml-auto">{formatPreciseTime(attempt.startedAt)}</span>
+              <span className="text-muted-foreground">{attempt.durationMs} ms</span>
+              <span className="text-muted-foreground sm:ml-auto">{formatPreciseTime(attempt.startedAt)}</span>
             </div>
             {attempt.errorMessage && (
-              <p className="mt-1.5 break-words text-slate-400">{attempt.errorMessage}</p>
+              <p className="mt-1.5 break-words text-muted-foreground">{attempt.errorMessage}</p>
             )}
             {attempt.responseBody && (
               <details className="mt-2">
-                <summary className="cursor-pointer text-violet-300">Response body</summary>
+                <summary className="cursor-pointer text-link">Response body</summary>
                 {/* Untrusted text from the receiver: rendered as text, never as markup */}
-                <pre tabIndex={0} className="mt-2 max-h-60 overflow-auto rounded-lg bg-[#0b1020] p-3 font-mono text-xs break-all whitespace-pre-wrap text-slate-300">
+                <pre tabIndex={0} className="mt-2 max-h-60 overflow-auto rounded-lg bg-background p-3 font-mono text-xs break-all whitespace-pre-wrap text-foreground">
                   {attempt.responseBody}
                 </pre>
               </details>
